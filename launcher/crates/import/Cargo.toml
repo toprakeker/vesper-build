@@ -1,0 +1,22 @@
+[package]
+name = "vesper-import"
+description = "Import instances and settings from other launchers (Modrinth App, Prism/MultiMC, CurseForge, Minecraft Launcher, OneClient)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+vesper-core.workspace = true
+vesper-mods.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+directories.workspace = true
+tempfile.workspace = true
+rusqlite = { version = "0.37", features = ["bundled"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+zip.workspace = true

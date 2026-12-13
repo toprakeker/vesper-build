@@ -1,0 +1,430 @@
+// Import from another launcher: pick a launcher and one of its instances, review what comes over
+// (sizes, mods found on Modrinth, copy or link), then watch it copy. The other launcher's files are
+// only read; Rust (src/import.rs) does the work.
+
+import { Tokens } from "tokens.slint";
+import { Theme, Launcher } from "state.slint";
+import { Icons, Icon, SecondaryButton, Skeleton } from "widgets.slint";
+import { AccentButton, Modal, Caps, Checkbox, Badge, Segmented, TextField, ProgressBar, Spinner } from "controls.slint";
+import { ImportLauncher, ImportSource, ImportRow } from "data.slint";
+
+component LauncherItem inherits Rectangle {
+    in property <ImportLauncher> item;
+    in property <bool> selected;
+    in property <float> s: 1;
+    callback clicked();
+    height: 58px * root.s;
+    border-radius: Tokens.radius-md;
+    background: root.selected ? Theme.accent-soft : t.has-hover ? Tokens.color-glass-fill-hover : transparent;
+    border-width: 1px;
+    border-color: root.selected ? Theme.accent : transparent;
+    animate background, border-color { duration: Tokens.duration-fast; }
+    accessible-role: tab;
+    accessible-label: root.item.name;
+    accessible-item-selected: root.selected;
+    accessible-action-default => { root.clicked(); }
+    HorizontalLayout {
+        padding-left: 12px * root.s;
+        padding-right: 12px * root.s;
+        spacing: 12px * root.s;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 34px * root.s;
+                height: self.width;
+                border-radius: Tokens.radius-md;
+                background: root.selected ? Theme.accent : Tokens.color-surface-hover;
+                Icon { icon: Icons.box; size: 17px * root.s; color: root.selected ? Tokens.color-on-accent : Tokens.color-text-muted; }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 1px;
+            horizontal-stretch: 1;
+            Text { text: root.item.name; font-weight: Tokens.font-weight-semibold; font-size: 14px * root.s; color: Tokens.color-text; overflow: elide; }
+            Text { text: root.item.detail; font-size: 12px * root.s; color: Tokens.color-text-secondary; overflow: elide; }
+        }
+    }
+    t := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component SourceRow inherits Rectangle {
+    in property <ImportSource> item;
+    in property <float> s: 1;
+    callback clicked();
+    height: 64px * root.s;
+    border-radius: Tokens.radius-md;
+    background: t.has-hover ? Tokens.color-glass-fill-hover : Tokens.color-glass-fill;
+    border-width: 1px;
+    border-color: t.has-hover ? Tokens.color-glass-rim-strong : Tokens.color-glass-rim;
+    animate background, border-color { duration: Tokens.duration-fast; }
+    accessible-role: button;
+    accessible-label: root.item.name;
+    accessible-action-default => { root.clicked(); }
+    HorizontalLayout {
+        padding-left: 16px * root.s;
+        padding-right: 12px * root.s;
+        spacing: 12px * root.s;
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px * root.s;
+            horizontal-stretch: 1;
+            Text { text: root.item.name; font-weight: Tokens.font-weight-semibold; font-size: 14.5px * root.s; color: Tokens.color-text; overflow: elide; }
+            Text {
+                text: root.item.detail;
+                font-size: 12.5px * root.s;
+                color: Tokens.color-text-secondary;
+                overflow: elide;
+            }
+        }
+        if !root.item.supported: VerticalLayout { alignment: center; Badge { s: root.s; text: @tr("Settings only"); tint: Tokens.color-warning; } }
+        VerticalLayout { alignment: center; Icon { icon: Icons.chevron-right; size: 18px * root.s; color: t.has-hover ? Tokens.color-text : Tokens.color-text-muted; } }
+    }
+    t := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component ReviewRow inherits Rectangle {
+    in property <ImportRow> entry;
+    in property <string> icon;
+    in property <float> s: 1;
+    callback toggled(bool);
+    height: 52px * root.s;
+    border-radius: Tokens.radius-md;
+    background: root.entry.checked && root.entry.enabled ? Tokens.color-surface-raised.transparentize(0.2) : Tokens.color-glass-fill;
+    border-width: 1px;
+    border-color: Tokens.color-stroke;
+    opacity: root.entry.enabled ? 1 : 0.5;
+    t := TouchArea {
+        enabled: root.entry.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.toggled(!root.entry.checked); }
+    }
+    HorizontalLayout {
+        padding-left: 14px * root.s;
+        padding-right: 16px * root.s;
+        spacing: 12px * root.s;
+        VerticalLayout {
+            alignment: center;
+            Checkbox { checked: root.entry.checked; enabled: root.entry.enabled; label: root.entry.title; toggled(v) => { root.toggled(v); } }
+        }
+        VerticalLayout { alignment: center; Icon { icon: root.icon; size: 18px * root.s; color: Tokens.color-text-muted; } }
+        VerticalLayout {
+            alignment: center;
+            spacing: 1px;
+            horizontal-stretch: 1;
+            Text { text: root.entry.title; font-weight: Tokens.font-weight-semibold; font-size: 13.5px * root.s; color: Tokens.color-text; overflow: elide; }
+            Text { text: root.entry.detail; font-size: 12px * root.s; color: Tokens.color-text-secondary; overflow: elide; }
+        }
+        Text {
+            text: root.entry.size;
+            vertical-alignment: center;
+            horizontal-alignment: right;
+            font-size: 13px * root.s;
+            font-weight: Tokens.font-weight-medium;
+            color: Tokens.color-text-muted;
+        }
+    }
+}
+
+// Count + label in the mods summary.
+component Stat inherits HorizontalLayout {
+    in property <int> value;
+    in property <string> label;
+    in property <color> tint: Tokens.color-text;
+    in property <float> s: 1;
+    spacing: 10px * root.s;
+    Text {
+        min-width: 40px * root.s;
+        text: root.value;
+        horizontal-alignment: right;
+        font-family: Tokens.font-family-display;
+        font-weight: Tokens.font-weight-semibold;
+        font-size: 18px * root.s;
+        color: root.tint;
+        vertical-alignment: center;
+    }
+    Text { text: root.label; font-size: 12.5px * root.s; color: Tokens.color-text-secondary; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
+}
+
+export component ImportModal inherits Modal {
+    in property <float> s: 1;
+    open: Launcher.import-open;
+    dismissable: Launcher.import-step != 2;
+    // The progress step is a small card, not the whole review panel.
+    panel-width: Launcher.import-step == 2 ? 680px * root.s : 1080px * root.s;
+    panel-height: Launcher.import-step == 2 ? 330px * root.s : 760px * root.s;
+    dismiss => { Launcher.import-cancel(); }
+
+    // ImportRow.icon -> icon
+    property <[string]> row-icons: [Icons.keyboard, Icons.server, Icons.sliders-horizontal, Icons.image, Icons.sun, Icons.globe, Icons.image, Icons.folder, Icons.monitor, Icons.rocket];
+    property <length> pad: 24px * root.s;
+
+    // ---- Step 0: pick ----
+    if Launcher.import-step == 0: VerticalLayout {
+        padding: root.pad;
+        spacing: 18px * root.s;
+        VerticalLayout {
+            spacing: 4px;
+            Text { text: Launcher.import-mode == 1 ? @tr("Bring settings into {}", Launcher.import-target) : @tr("Import from another launcher"); font-family: Tokens.font-family-display; font-weight: Tokens.font-weight-bold; font-size: 26px * root.s; color: Tokens.color-text; }
+            Text {
+                text: Launcher.import-mode == 1
+                    ? @tr("Pick where your keybinds, video and sound settings and mod configs come from.")
+                    : @tr("Pick an instance. Its mods, settings and worlds come over into a new Vesper instance; you see everything before anything is copied.");
+                font-size: 13px * root.s;
+                color: Tokens.color-text-muted;
+                wrap: word-wrap;
+            }
+        }
+        HorizontalLayout {
+            spacing: 18px * root.s;
+            vertical-stretch: 1;
+            VerticalLayout {
+                width: 270px * root.s;
+                spacing: 4px * root.s;
+                Caps { s: root.s; text: @tr("FOUND ON THIS COMPUTER"); }
+                Rectangle { height: 4px * root.s; }
+                if Launcher.import-loading && Launcher.import-launchers.length == 0: VerticalLayout {
+                    spacing: 6px * root.s;
+                    for k in 4: Skeleton { height: 58px * root.s; border-radius: Tokens.radius-md; }
+                }
+                for l[i] in Launcher.import-launchers: LauncherItem {
+                    s: root.s;
+                    item: l;
+                    selected: i == Launcher.import-launcher;
+                    clicked => { Launcher.import-select-launcher(i); }
+                }
+                if !Launcher.import-loading && Launcher.import-launchers.length == 0: Text {
+                    text: @tr("No other launcher found. Paste a folder below.");
+                    font-size: 12.5px * root.s;
+                    color: Tokens.color-text-secondary;
+                    wrap: word-wrap;
+                }
+                Rectangle { vertical-stretch: 1; }
+                Caps { s: root.s; text: @tr("ANOTHER FOLDER"); }
+                Rectangle { height: 4px * root.s; }
+                TextField {
+                    s: root.s;
+                    icon: Icons.folder;
+                    placeholder: @tr("Instance or launcher folder");
+                    text <=> Launcher.import-path;
+                    accepted => { Launcher.import-scan-path(); }
+                }
+                Rectangle { height: 4px * root.s; }
+                SecondaryButton { button-height: 40px * root.s; font-size: 13px * root.s; icon: Icons.search; label: @tr("Look in this folder"); clicked => { Launcher.import-scan-path(); } }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+                border-radius: Tokens.radius-lg;
+                background: Tokens.color-bg-deep.transparentize(0.6);
+                border-width: 1px;
+                border-color: Tokens.color-stroke;
+                clip: true;
+                list := Flickable {
+                    x: 10px * root.s;
+                    y: 10px * root.s;
+                    width: parent.width - 20px * root.s;
+                    height: parent.height - 20px * root.s;
+                    content-height: Launcher.import-sources.length * 72px * root.s;
+                    for src[i] in Launcher.import-sources: SourceRow {
+                        y: i * 72px * root.s;
+                        width: list.width;
+                        s: root.s;
+                        item: src;
+                        clicked => { Launcher.import-pick(i); }
+                    }
+                }
+                if Launcher.import-loading: VerticalLayout {
+                    x: 10px * root.s;
+                    y: 10px * root.s;
+                    width: parent.width - 20px * root.s;
+                    height: self.preferred-height;
+                    spacing: 8px * root.s;
+                    for k in 5: Skeleton { height: 64px * root.s; border-radius: Tokens.radius-md; }
+                }
+                if !Launcher.import-loading && Launcher.import-sources.length == 0: Text {
+                    width: parent.width - 48px * root.s;
+                    text: Launcher.import-error != "" ? Launcher.import-error : @tr("No instances here.");
+                    horizontal-alignment: center;
+                    font-size: 13px * root.s;
+                    color: Launcher.import-error != "" ? Tokens.color-warning : Tokens.color-text-secondary;
+                    wrap: word-wrap;
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 10px * root.s;
+            HorizontalLayout {
+                horizontal-stretch: 1;
+                spacing: 8px * root.s;
+                VerticalLayout { alignment: center; Icon { icon: Icons.shield-check; size: 16px * root.s; color: Tokens.color-success; } }
+                Text { text: @tr("Vesper only reads these folders. Nothing in the other launcher changes."); font-size: 12.5px * root.s; color: Tokens.color-text-secondary; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
+            }
+            SecondaryButton { button-height: 42px * root.s; font-size: 13.5px * root.s; label: @tr("Cancel"); clicked => { Launcher.import-cancel(); } }
+        }
+    }
+
+    // ---- Step 1: review ----
+    if Launcher.import-step == 1: VerticalLayout {
+        padding: root.pad;
+        spacing: 16px * root.s;
+        HorizontalLayout {
+            spacing: 16px * root.s;
+            VerticalLayout {
+                spacing: 4px;
+                horizontal-stretch: 1;
+                Text { text: Launcher.import-title; font-family: Tokens.font-family-display; font-weight: Tokens.font-weight-bold; font-size: 26px * root.s; color: Tokens.color-text; overflow: elide; }
+                Text { text: Launcher.import-subtitle; font-size: 13px * root.s; color: Tokens.color-text-muted; overflow: elide; }
+            }
+            VerticalLayout {
+                alignment: center;
+                Segmented {
+                    s: root.s;
+                    width: 380px * root.s;
+                    options: [@tr("New instance"), @tr("Settings only")];
+                    selected: Launcher.import-mode;
+                    changed(i) => { Launcher.import-set-mode(i); }
+                }
+            }
+        }
+        if !Launcher.import-full-ok: Rectangle {
+            border-radius: Tokens.radius-md;
+            background: Tokens.color-warning.transparentize(0.86);
+            border-width: 1px;
+            border-color: Tokens.color-warning.transparentize(0.5);
+            height: warn.preferred-height;
+            warn := HorizontalLayout {
+                padding: 12px * root.s;
+                spacing: 10px * root.s;
+                VerticalLayout { alignment: center; Icon { icon: Icons.triangle-alert; size: 16px * root.s; color: Tokens.color-warning; } }
+                Text { text: Launcher.import-full-note; font-size: 12.5px * root.s; color: Tokens.color-text; wrap: word-wrap; horizontal-stretch: 1; vertical-alignment: center; }
+            }
+        }
+        HorizontalLayout {
+            spacing: 18px * root.s;
+            vertical-stretch: 1;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 8px * root.s;
+                Caps { s: root.s; text: Launcher.import-mode == 1 ? @tr("INTO {}", Launcher.import-target) : @tr("WHAT COMES OVER"); }
+                if Launcher.import-loading: HorizontalLayout {
+                    spacing: 10px * root.s;
+                    height: 40px * root.s;
+                    VerticalLayout { alignment: center; Spinner { size: 18px * root.s; } }
+                    Text { text: Launcher.import-loading-label; font-size: 13px * root.s; color: Tokens.color-text-muted; vertical-alignment: center; }
+                }
+                rows := Flickable {
+                    vertical-stretch: 1;
+                    content-height: Launcher.import-rows.length * 58px * root.s;
+                    for r[i] in Launcher.import-rows: ReviewRow {
+                        y: i * 58px * root.s;
+                        width: rows.width;
+                        s: root.s;
+                        entry: r;
+                        icon: root.row-icons[r.icon];
+                        toggled(v) => { Launcher.import-toggle(i, v); }
+                    }
+                }
+            }
+            // Right column: mods + options (new instance) or what happens (settings only).
+            Rectangle {
+                width: 360px * root.s;
+                border-radius: Tokens.radius-lg;
+                background: Tokens.color-surface-raised.transparentize(0.25);
+                border-width: 1px;
+                border-color: Tokens.color-stroke;
+                VerticalLayout {
+                    padding: 18px * root.s;
+                    spacing: 10px * root.s;
+                    if Launcher.import-mode == 0: Caps { s: root.s; text: @tr("MODS ({})", Launcher.import-mods-total); }
+                    if Launcher.import-mode == 0 && Launcher.import-loading: VerticalLayout {
+                        spacing: 8px * root.s;
+                        for k in 4: Skeleton { height: 22px * root.s; }
+                    }
+                    if Launcher.import-mode == 0 && !Launcher.import-loading: VerticalLayout {
+                        spacing: 6px * root.s;
+                        Stat { s: root.s; value: Launcher.import-mods-found; tint: Theme.accent-hover; label: @tr("found on Modrinth: tracked, updatable, {} of them as dependencies", Launcher.import-mods-deps); }
+                        Stat { s: root.s; value: Launcher.import-mods-local; label: @tr("kept as local files"); }
+                        Stat { s: root.s; value: Launcher.import-mods-skipped; tint: Tokens.color-warning; label: @tr("left out (Prestige injector, duplicate disabled copies)"); }
+                        Text { text: @tr("{} of the imported mods were turned off there and stay off.", Launcher.import-mods-disabled); font-size: 12px * root.s; color: Tokens.color-text-secondary; wrap: word-wrap; }
+                    }
+                    if Launcher.import-mode == 0: Rectangle { height: 1px; background: Tokens.color-stroke; }
+                    if Launcher.import-mode == 0: Caps { s: root.s; text: @tr("NEW INSTANCE"); }
+                    if Launcher.import-mode == 0: TextField { s: root.s; icon: Icons.pencil; placeholder: @tr("Name"); text <=> Launcher.import-name; }
+                    if Launcher.import-mode == 0: Segmented {
+                        s: root.s;
+                        options: [@tr("Copy"), @tr("Link folders")];
+                        selected: Launcher.import-link ? 1 : 0;
+                        changed(i) => {
+                            Launcher.import-link = i == 1;
+                            Launcher.import-options-changed();
+                        }
+                    }
+                    if Launcher.import-mode == 0: Text {
+                        text: Launcher.import-link
+                            ? @tr("Configs, packs, worlds and screenshots stay shared with the other launcher: changes show up in both. Options, servers and mods are always copied.")
+                            : @tr("Everything is copied. The other launcher keeps its own files.");
+                        font-size: 12px * root.s;
+                        color: Tokens.color-text-secondary;
+                        wrap: word-wrap;
+                    }
+                    if Launcher.import-mode == 0: HorizontalLayout {
+                        spacing: 10px * root.s;
+                        Checkbox { label: @tr("Add the Vesper client mod"); checked <=> Launcher.import-vesper; toggled(v) => { Launcher.import-options-changed(); } }
+                        Text { text: @tr("Add the Vesper client mod"); font-size: 13px * root.s; color: Tokens.color-text; vertical-alignment: center; }
+                    }
+                    if Launcher.import-mode == 1: Text {
+                        text: @tr("Picked options are merged into this instance's options.txt; the rest of its options stay. Mod configs overwrite files with the same name. Everything replaced is kept in the instance's backups folder first.");
+                        font-size: 12.5px * root.s;
+                        color: Tokens.color-text-secondary;
+                        wrap: word-wrap;
+                    }
+                    if Launcher.import-warnings.length > 0: Rectangle { height: 1px; background: Tokens.color-stroke; }
+                    if Launcher.import-warnings.length > 0: Caps { s: root.s; text: @tr("NOTES"); }
+                    warns := Flickable {
+                        vertical-stretch: 1;
+                        content-height: wl.preferred-height;
+                        wl := VerticalLayout {
+                            y: 0;
+                            width: warns.width;
+                            height: self.preferred-height;
+                            spacing: 4px * root.s;
+                            for w in Launcher.import-warnings: Text { text: "• " + w; font-size: 12px * root.s; color: Tokens.color-warning; wrap: word-wrap; }
+                        }
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 10px * root.s;
+            Text { text: Launcher.import-total; font-size: 13px * root.s; font-weight: Tokens.font-weight-medium; color: Tokens.color-text-muted; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+            SecondaryButton { button-height: 42px * root.s; font-size: 13.5px * root.s; icon: Icons.chevron-left; label: @tr("Back"); clicked => { Launcher.import-back(); } }
+            AccentButton {
+                s: root.s;
+                height: 42px * root.s;
+                icon: Icons.download;
+                label: Launcher.import-mode == 1 ? @tr("Bring settings over") : @tr("Import");
+                enabled: !Launcher.import-loading && (Launcher.import-mode == 1 || Launcher.import-full-ok);
+                clicked => { Launcher.import-start(); }
+            }
+        }
+    }
+
+    // ---- Step 2: importing ----
+    if Launcher.import-step == 2: VerticalLayout {
+        padding: root.pad * 1.5;
+        spacing: 14px * root.s;
+        alignment: center;
+        Text { text: Launcher.import-title; horizontal-alignment: center; font-family: Tokens.font-family-display; font-weight: Tokens.font-weight-bold; font-size: 26px * root.s; color: Tokens.color-text; }
+        Text { text: Launcher.import-progress-label; horizontal-alignment: center; font-size: 13.5px * root.s; color: Tokens.color-text-muted; }
+        HorizontalLayout {
+            alignment: center;
+            ProgressBar { width: 560px * root.s; height: 8px * root.s; value: Launcher.import-progress; indeterminate: Launcher.import-progress <= 0; }
+        }
+        Text { text: Launcher.import-progress-detail; horizontal-alignment: center; font-size: 12.5px * root.s; color: Tokens.color-text-secondary; overflow: elide; }
+        Rectangle { height: 6px * root.s; }
+        HorizontalLayout {
+            alignment: center;
+            SecondaryButton { button-height: 42px * root.s; font-size: 13.5px * root.s; icon: Icons.x; label: @tr("Cancel"); clicked => { Launcher.import-cancel(); } }
+        }
+    }
+}

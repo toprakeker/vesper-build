@@ -1,0 +1,2 @@
+version:4671
+key_key.sprint:key.keyboard.left.control

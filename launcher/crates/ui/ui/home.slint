@@ -1,0 +1,519 @@
+// Home: full-bleed artwork, the selected instance as the hero, Play, news and the instance strip.
+
+import { Tokens } from "tokens.slint";
+import { Icons, Icon, SolidIcon, Glass, PrimaryButton, SecondaryButton, Chip, Skeleton, Link } from "widgets.slint";
+import { InstanceData, NewsData } from "data.slint";
+import { Launcher, Theme } from "state.slint";
+
+component InstanceCard inherits Rectangle {
+    in property <InstanceData> data;
+    in property <bool> selected;
+    in property <float> s: 1;
+    callback clicked();
+    property <bool> hovered: touch.has-hover;
+
+    border-radius: Tokens.radius-lg * root.s;
+    background: Tokens.color-surface-raised;
+    drop-shadow-blur: root.selected ? 26px : Tokens.shadow-card-blur;
+    drop-shadow-offset-y: root.selected ? 6px : Tokens.shadow-card-y;
+    drop-shadow-color: root.selected ? Theme.accent-glow : Tokens.shadow-card-color;
+    animate drop-shadow-blur, drop-shadow-color { duration: Tokens.spring-hover-duration; easing: Tokens.spring-hover-easing; }
+    accessible-role: button;
+    accessible-label: root.data.name;
+    accessible-action-default => { root.clicked(); }
+
+    Rectangle {
+        border-radius: parent.border-radius;
+        clip: true;
+        Image {
+            // A slow zoom on hover: the art leans toward the pointer.
+            width: parent.width * (root.hovered ? 1.06 : 1.0);
+            height: parent.height * (root.hovered ? 1.06 : 1.0);
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            source: root.data.art;
+            image-fit: cover;
+            animate width, height { duration: Tokens.spring-gentle-duration; easing: Tokens.spring-gentle-easing; }
+        }
+        Rectangle {
+            background: @linear-gradient(180deg, #0b0e1300 20%, #0b0e13b3 58%, #0b0e13f7 100%);
+        }
+        Rectangle {
+            background: Tokens.color-bg;
+            opacity: root.selected || root.hovered ? 0 : 0.08;
+            animate opacity { duration: Tokens.duration-base; easing: Tokens.easing-standard; }
+        }
+        VerticalLayout {
+            x: 16px * root.s;
+            width: parent.width - 32px * root.s;
+            height: self.preferred-height;
+            y: parent.height - self.height - 14px * root.s;
+            spacing: 0px;
+            Text {
+                text: root.data.name;
+                font-family: Tokens.font-family-display;
+                font-weight: Tokens.font-weight-bold;
+                font-size: 24px * root.s;
+                color: Tokens.color-text;
+                overflow: elide;
+            }
+            Text {
+                text: root.data.loader + " " + root.data.version + "  ·  " + root.data.last-played;
+                font-size: 12.5px * root.s;
+                font-weight: Tokens.font-weight-medium;
+                color: Tokens.color-text.transparentize(0.22);
+                overflow: elide;
+            }
+        }
+    }
+    Rectangle {
+        border-radius: parent.border-radius;
+        border-width: root.selected ? 2px : 1px;
+        border-color: root.selected ? Theme.accent : root.hovered ? Tokens.color-glass-rim-strong : Tokens.color-glass-rim;
+        animate border-color { duration: Tokens.duration-fast; }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component NewsItem inherits VerticalLayout {
+    in property <NewsData> data;
+    in property <float> s: 1;
+    spacing: 4px * root.s;
+    HorizontalLayout {
+        spacing: 8px * root.s;
+        Rectangle {
+            height: 20px * root.s;
+            width: tag.preferred-width + 16px * root.s;
+            border-radius: self.height / 2;
+            background: Tokens.color-glass-fill-hover;
+            border-width: 1px;
+            border-color: Tokens.color-glass-rim;
+            tag := Text {
+                text: root.data.tag;
+                font-size: 11px * root.s;
+                font-weight: Tokens.font-weight-semibold;
+                color: Tokens.color-text;
+            }
+        }
+        Text {
+            text: root.data.date;
+            vertical-alignment: center;
+            font-size: 12px * root.s;
+            color: Tokens.color-text-secondary;
+        }
+        Rectangle { }
+    }
+    Text {
+        text: root.data.title;
+        font-weight: Tokens.font-weight-semibold;
+        font-size: 14px * root.s;
+        color: Tokens.color-text;
+        overflow: elide;
+    }
+    Text {
+        text: root.data.body;
+        font-size: 13px * root.s;
+        color: Tokens.color-text-muted;
+        wrap: word-wrap;
+        overflow: elide;
+        height: 13px * root.s * 1.3 * 2;
+    }
+}
+
+component NewsSkeleton inherits VerticalLayout {
+    in property <float> s: 1;
+    spacing: 8px * root.s;
+    Skeleton { width: 90px * root.s; height: 16px * root.s; border-radius: 8px * root.s; }
+    Skeleton { height: 14px * root.s; width: 70%; }
+    Skeleton { height: 12px * root.s; }
+    Skeleton { height: 12px * root.s; width: 55%; }
+}
+
+export component HomePage inherits Rectangle {
+    in property <float> s: 1;
+    in property <length> margin: 56px;
+    in property <length> top: 72px;
+    in property <[InstanceData]> instances;
+    in-out property <int> selected: 0;
+    in property <[NewsData]> news;
+    in property <bool> news-loading;
+    in property <bool> loading;
+    in property <bool> can-play;
+    in property <bool> account-ok;
+    in property <string> status-text;
+    in property <string> login-left;
+    in property <bool> launching;
+    in property <float> launch-progress;
+    in property <bool> force-hover;
+    in property <bool> force-press;
+    in-out property <bool> version-menu-open;
+    in property <image> frost;
+    in property <length> frost-width;
+    in property <length> frost-height;
+    callback play();
+    callback open-instances();
+    callback open-instance-settings();
+    callback open-news();
+    callback refresh-account();
+
+    property <InstanceData> current: root.instances[root.selected];
+    property <length> card-h: 196px * root.s;
+    property <length> cards-y: root.height - root.card-h - root.margin * 0.8;
+    property <length> strip-label-y: root.cards-y - 34px * root.s;
+    property <length> news-w: 340px * root.s;
+    property <bool> show-news: root.width >= 1100px;
+
+    // ---- Hero ----
+    hero := VerticalLayout {
+        x: root.margin;
+        width: (root.show-news ? root.width - root.news-w - root.margin * 3 : root.width - root.margin * 2);
+        height: self.preferred-height;
+        // Anchored just above the instance strip, like a poster caption; the art keeps the space above.
+        y: max(root.top + 16px * root.s, root.strip-label-y - self.preferred-height - 44px * root.s);
+        spacing: 0px;
+        alignment: start;
+
+        HorizontalLayout {
+            alignment: start;
+            spacing: 8px * root.s;
+            Chip { text: root.current.loader + " " + root.current.version; strong: true; font-size: 12px * root.s; }
+        }
+        Rectangle { height: 14px * root.s; }
+        Text {
+            text: root.current.name;
+            font-family: Tokens.font-family-display;
+            font-weight: Tokens.font-weight-bold;
+            font-size: 68px * root.s;
+            letter-spacing: 68px * root.s * Tokens.font-tracking-display;
+            color: Tokens.color-text;
+            overflow: elide;
+        }
+        Text {
+            text: root.current.subtitle;
+            font-family: Tokens.font-family-display;
+            font-weight: Tokens.font-weight-medium;
+            font-size: 18px * root.s;
+            color: Tokens.color-text-muted;
+            overflow: elide;
+        }
+        Rectangle { height: 30px * root.s; }
+        HorizontalLayout {
+            alignment: start;
+            // The Play button carries 6px of hover room on each side of its face.
+            spacing: 10px * root.s - 6px;
+            padding-left: -6px;
+            PrimaryButton {
+                face-width: 188px * root.s;
+                face-height: 56px * root.s;
+                font-size: 18px * root.s;
+                label: root.launching ? @tr("Starting {}%", Math.round(root.launch-progress * 100)) : Launcher.game-running ? @tr("Running") : @tr("Play");
+                enabled: root.can-play && !Launcher.game-running;
+                busy: root.launching;
+                progress: root.launch-progress;
+                force-hover: root.force-hover;
+                force-press: root.force-press;
+                clicked => { root.play(); }
+            }
+            HorizontalLayout {
+              spacing: 10px * root.s;
+              VerticalLayout {
+                alignment: center;
+                version := Rectangle {
+                    height: 56px * root.s;
+                    width: vrow.preferred-width;
+                    border-radius: Tokens.radius-md;
+                    background: vtouch.has-hover || root.version-menu-open ? Tokens.color-glass-fill-hover : Tokens.color-glass-fill;
+                    border-width: 1px;
+                    border-color: root.version-menu-open ? Tokens.color-glass-rim-strong : Tokens.color-glass-rim;
+                    animate background { duration: Tokens.duration-fast; }
+                    accessible-role: combobox;
+                    accessible-label: @tr("Instance");
+                    accessible-value: root.current.name;
+                    vrow := HorizontalLayout {
+                        padding-left: 18px * root.s;
+                        padding-right: 14px * root.s;
+                        spacing: 12px * root.s;
+                        VerticalLayout {
+                            alignment: center;
+                            Text {
+                                text: @tr("Instance");
+                                font-size: 12px * root.s;
+                                color: Tokens.color-text-muted;
+                            }
+                            Text {
+                                text: root.current.name + " · " + root.current.version;
+                                font-weight: Tokens.font-weight-semibold;
+                                font-size: 14px * root.s;
+                                color: Tokens.color-text;
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            Icon {
+                                icon: Icons.chevron-down;
+                                size: 18px * root.s;
+                                color: Tokens.color-text-muted;
+                            }
+                        }
+                    }
+                    vtouch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.version-menu-open = !root.version-menu-open; }
+                    }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                SecondaryButton {
+                    width: 56px * root.s;
+                    button-height: 56px * root.s;
+                    icon: Icons.sliders-horizontal;
+                    font-size: 15px * root.s;
+                    label: "";
+                    accessible-label: @tr("Instance settings");
+                    clicked => { root.open-instance-settings(); }
+                }
+              }
+              if Launcher.quick-join != "": VerticalLayout {
+                alignment: center;
+                SecondaryButton {
+                    button-height: 56px * root.s;
+                    icon: Icons.server;
+                    font-size: 14px * root.s;
+                    label: @tr("Join {}", Launcher.quick-join);
+                    clicked => { Launcher.join-quick(); }
+                }
+              }
+            }
+        }
+        Rectangle { height: 14px * root.s; }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 8px * root.s;
+            if root.loading: Skeleton { width: 220px * root.s; height: 14px * root.s; }
+            if !root.loading: VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 8px * root.s;
+                    height: self.width;
+                    border-radius: self.width / 2;
+                    background: root.launching ? Theme.accent-hover : root.account-ok ? Tokens.color-success : Tokens.color-warning;
+                }
+            }
+            if !root.loading: Text {
+                text: root.status-text;
+                color: root.account-ok ? Tokens.color-text : Tokens.color-warning;
+                font-weight: Tokens.font-weight-medium;
+                font-size: 14px * root.s;
+                wrap: word-wrap;
+                max-width: 520px * root.s;
+            }
+            if !root.loading && !root.account-ok: Link {
+                text: @tr("Check again");
+                font-size: 14px * root.s;
+                vertical-alignment: center;
+                clicked => { root.refresh-account(); }
+            }
+        }
+    }
+
+    // ---- News / changelog ----
+    if root.show-news: Glass {
+        x: root.width - root.margin - root.news-w;
+        width: root.news-w;
+        height: news-col.preferred-height;
+        y: hero.y + hero.height - self.height;
+        radius: Tokens.radius-xl * root.s;
+        frost: root.frost;
+        frost-width: root.frost-width;
+        frost-height: root.frost-height;
+        fill: Tokens.color-glass-fill;
+
+        news-col := VerticalLayout {
+            padding: 22px * root.s;
+            spacing: 16px * root.s;
+            HorizontalLayout {
+                spacing: 10px * root.s;
+                VerticalLayout {
+                    alignment: center;
+                    Icon { icon: Icons.newspaper; size: 18px * root.s; color: Tokens.color-text-muted; }
+                }
+                Text {
+                    text: @tr("What's new");
+                    vertical-alignment: center;
+                    font-family: Tokens.font-family-display;
+                    font-weight: Tokens.font-weight-semibold;
+                    font-size: 17px * root.s;
+                    color: Tokens.color-text;
+                }
+                Rectangle { }
+                Link {
+                    text: @tr("Changelog");
+                    vertical-alignment: center;
+                    font-size: 13px * root.s;
+                    clicked => { root.open-news(); }
+                }
+            }
+            if root.news-loading: VerticalLayout {
+                spacing: 24px * root.s;
+                NewsSkeleton { s: root.s; }
+                NewsSkeleton { s: root.s; }
+            }
+            // The two newest entries; the rest live behind "Changelog".
+            if !root.news-loading: VerticalLayout {
+                spacing: 0px;
+                for item[i] in root.news: VerticalLayout {
+                    spacing: 16px * root.s;
+                    padding-top: i == 1 ? 16px * root.s : 0px;
+                    if i == 1: Rectangle { height: 1px; background: Tokens.color-glass-rim; }
+                    if i < 2: NewsItem { data: item; s: root.s; }
+                }
+            }
+        }
+    }
+
+    // ---- Instance strip ----
+    HorizontalLayout {
+        x: root.margin;
+        y: root.strip-label-y;
+        width: root.width - root.margin * 2;
+        height: 22px * root.s;
+        Text {
+            text: @tr("Your instances");
+            vertical-alignment: center;
+            font-family: Tokens.font-family-display;
+            font-weight: Tokens.font-weight-semibold;
+            font-size: 16px * root.s;
+            color: Tokens.color-text;
+        }
+        Rectangle { }
+        Link {
+            text: @tr("Manage instances");
+            vertical-alignment: center;
+            font-size: 13px * root.s;
+            clicked => { root.open-instances(); }
+        }
+    }
+    property <length> gap: 18px * root.s;
+    property <int> count: root.instances.length;
+    // Four art cards plus a narrow "all instances" tile, like a shelf that continues.
+    property <length> card-w: (root.width - root.margin * 2 - root.count * root.gap) / (root.count + 0.42);
+    for inst[i] in root.instances: InstanceCard {
+        x: root.margin + i * (root.card-w + root.gap);
+        y: root.cards-y;
+        width: root.card-w;
+        height: root.card-h;
+        s: root.s;
+        data: inst;
+        selected: i == root.selected;
+        clicked => {
+            Launcher.select-instance(i);
+            root.version-menu-open = false;
+        }
+    }
+    all-tile := Rectangle {
+        x: root.margin + root.count * (root.card-w + root.gap);
+        y: root.cards-y;
+        width: root.width - root.margin - self.x;
+        height: root.card-h;
+        border-radius: Tokens.radius-lg * root.s;
+        background: all-touch.has-hover ? Tokens.color-glass-fill-hover : Tokens.color-glass-fill-strong;
+        border-width: 1px;
+        border-color: all-touch.has-hover ? Tokens.color-glass-rim-strong : Tokens.color-glass-rim;
+        animate background, border-color { duration: Tokens.duration-fast; }
+        accessible-role: button;
+        accessible-label: @tr("All instances");
+        accessible-action-default => { root.open-instances(); }
+        for d[k] in 9: Rectangle {
+            property <length> pitch: 15px * root.s;
+            width: 8px * root.s;
+            height: self.width;
+            border-radius: self.width / 2;
+            x: (parent.width - 2 * self.pitch - self.width) / 2 + Math.mod(k, 3) * self.pitch;
+            y: (parent.height - 2 * self.pitch - self.height) / 2 + Math.floor(k / 3) * self.pitch - 10px * root.s;
+            background: all-touch.has-hover ? Tokens.color-text : Tokens.color-text-muted;
+            animate background { duration: Tokens.duration-fast; }
+        }
+        Text {
+            y: parent.height / 2 + 34px * root.s;
+            text: @tr("All");
+            font-weight: Tokens.font-weight-medium;
+            font-size: 13px * root.s;
+            color: Tokens.color-text-muted;
+        }
+        all-touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.open-instances(); }
+        }
+    }
+
+    // ---- Instance menu (anchored under the selector, grows from it) ----
+    if root.version-menu-open: TouchArea {
+        clicked => { root.version-menu-open = false; }
+    }
+    menu := Glass {
+        property <bool> open: root.version-menu-open;
+        x: hero.x + version.absolute-position.x - hero.absolute-position.x;
+        y: hero.y + version.absolute-position.y - hero.absolute-position.y + version.height + 8px * root.s;
+        width: 300px * root.s;
+        height: self.open ? root.instances.length * 52px * root.s + 16px * root.s : 0px;
+        opacity: self.open ? 1 : 0;
+        visible: self.opacity > 0.01;
+        radius: Tokens.radius-lg * root.s;
+        fill: Tokens.color-glass-fill-strong;
+        frost: root.frost;
+        frost-width: root.frost-width;
+        frost-height: root.frost-height;
+        animate height { duration: Tokens.spring-gentle-duration; easing: Tokens.spring-gentle-easing; }
+        animate opacity { duration: Tokens.duration-fast; easing: Tokens.easing-standard; }
+
+        Rectangle {
+            clip: true;
+            border-radius: parent.radius;
+            VerticalLayout {
+                padding: 8px * root.s;
+                alignment: start;
+                for inst[i] in root.instances: Rectangle {
+                    height: 52px * root.s;
+                    border-radius: Tokens.radius-md;
+                    background: i == root.selected ? Theme.accent-soft : itouch.has-hover ? Tokens.color-glass-fill-hover : transparent;
+                    HorizontalLayout {
+                        padding-left: 10px * root.s;
+                        padding-right: 12px * root.s;
+                        spacing: 12px * root.s;
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 36px * root.s;
+                                height: 36px * root.s;
+                                border-radius: 8px * root.s;
+                                clip: true;
+                                Image { source: inst.art; image-fit: cover; width: parent.width; height: parent.height; }
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            Text { text: inst.name; font-weight: Tokens.font-weight-semibold; font-size: 14px * root.s; color: Tokens.color-text; }
+                            Text { text: inst.loader + " " + inst.version; font-size: 12px * root.s; color: Tokens.color-text-secondary; }
+                        }
+                        Rectangle { }
+                        if i == root.selected: VerticalLayout {
+                            alignment: center;
+                            Icon { icon: Icons.check; size: 18px * root.s; color: Tokens.color-link-hover; }
+                        }
+                    }
+                    itouch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            Launcher.select-instance(i);
+                            root.version-menu-open = false;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

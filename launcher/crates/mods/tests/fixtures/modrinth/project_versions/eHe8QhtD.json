@@ -1,0 +1,162 @@
+[
+ {
+  "id": "Ntn5pGJb",
+  "project_id": "eHe8QhtD",
+  "name": "3.1.6",
+  "version_number": "v3.1.6",
+  "version_type": "release",
+  "game_versions": [
+   "1.21.11"
+  ],
+  "loaders": [
+   "fabric"
+  ],
+  "date_published": "2026-12-12T00:15:52.876946Z",
+  "dependencies": [
+   {
+    "version_id": null,
+    "project_id": "Ha28R6CL",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "P7dR8mSH",
+    "file_name": null,
+    "dependency_type": "required"
+   }
+  ],
+  "files": [
+   {
+    "hashes": {
+     "sha1": "8c920bab0f8d7ccd5ded2d11f90cc5b0cfaee7de",
+     "sha512": "f744963a9fe9e2b924c3c008f4f25f1659eb67467dad04c6b5de9e85bdc34690c02478f27925812b88825eccc86b819b50ea2df7fb19c78641f4bcac43edefdc"
+    },
+    "url": "https://cdn.modrinth.com/data/eHe8QhtD/versions/Ntn5pGJb/polycompose-1.21.11-fabric-3.1.6.jar",
+    "filename": "polycompose-1.21.11-fabric-3.1.6.jar",
+    "primary": true,
+    "size": 15916154
+   }
+  ]
+ },
+ {
+  "id": "t3ric9mO",
+  "project_id": "eHe8QhtD",
+  "name": "3.1.5",
+  "version_number": "v3.1.5",
+  "version_type": "release",
+  "game_versions": [
+   "1.21.11"
+  ],
+  "loaders": [
+   "fabric"
+  ],
+  "date_published": "2026-12-09T02:08:45.519382Z",
+  "dependencies": [
+   {
+    "version_id": null,
+    "project_id": "P7dR8mSH",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "Ha28R6CL",
+    "file_name": null,
+    "dependency_type": "required"
+   }
+  ],
+  "files": [
+   {
+    "hashes": {
+     "sha512": "dcc33222cfaeb739b296ec438d564067556faaebb55aa2ad860dbc148be3ec0962bfe365e0a65bd22d76440d5eca263486afd302cf8047171ebb9272ac2602ad",
+     "sha1": "c701c0b0ccdd17c0872978b85aed0d0ae245c34d"
+    },
+    "url": "https://cdn.modrinth.com/data/eHe8QhtD/versions/t3ric9mO/polycompose-1.21.11-fabric-3.1.5.jar",
+    "filename": "polycompose-1.21.11-fabric-3.1.5.jar",
+    "primary": true,
+    "size": 15916155
+   }
+  ]
+ },
+ {
+  "id": "ig5KjxUb",
+  "project_id": "eHe8QhtD",
+  "name": "3.1.4",
+  "version_number": "v3.1.4",
+  "version_type": "release",
+  "game_versions": [
+   "1.21.11"
+  ],
+  "loaders": [
+   "fabric"
+  ],
+  "date_published": "2026-12-06T20:53:43.215923Z",
+  "dependencies": [
+   {
+    "version_id": null,
+    "project_id": "P7dR8mSH",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "Ha28R6CL",
+    "file_name": null,
+    "dependency_type": "required"
+   }
+  ],
+  "files": [
+   {
+    "hashes": {
+     "sha1": "2fc48e721fb5aa1a9ec794d08e7c1d5bd91f2758",
+     "sha512": "fc03e7c312d630fde574a6fbe7134e050c30d53e9bd1686026e55b1886a81c1e9521a5d89efdd0dc7c98e7fde48a4bc78ac427f19360cf4ede83980decdc4d12"
+    },
+    "url": "https://cdn.modrinth.com/data/eHe8QhtD/versions/ig5KjxUb/polycompose-1.21.11-fabric-3.1.4.jar",
+    "filename": "polycompose-1.21.11-fabric-3.1.4.jar",
+    "primary": true,
+    "size": 15916157
+   }
+  ]
+ },
+ {
+  "id": "NZXLrjno",
+  "project_id": "eHe8QhtD",
+  "name": "3.1.3",
+  "version_number": "v3.1.3",
+  "version_type": "release",
+  "game_versions": [
+   "1.21.11"
+  ],
+  "loaders": [
+   "fabric"
+  ],
+  "date_published": "2026-12-04T20:38:46.474436Z",
+  "dependencies": [
+   {
+    "version_id": null,
+    "project_id": "Ha28R6CL",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "P7dR8mSH",
+    "file_name": null,
+    "dependency_type": "required"
+   }
+  ],
+  "files": [
+   {
+    "hashes": {
+     "sha1": "23ca08a5fec0adafce7ea13e4ac873d149d5f926",
+     "sha512": "a64a9ffc66f9cad86b9365b9296618fec49684f9afdcb8556eef5c0b4182332a1abed122dfa863df7ce4d09d716748374274413e8dbddd948edf58a63ec294bf"
+    },
+    "url": "https://cdn.modrinth.com/data/eHe8QhtD/versions/NZXLrjno/polycompose-1.21.11-fabric-3.1.3.jar",
+    "filename": "polycompose-1.21.11-fabric-3.1.3.jar",
+    "primary": true,
+    "size": 15915140
+   }
+  ]
+ }
+]

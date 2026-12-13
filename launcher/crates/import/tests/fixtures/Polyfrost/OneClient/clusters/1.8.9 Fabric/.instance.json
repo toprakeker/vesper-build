@@ -1,0 +1,8 @@
+{
+  "name": "1.8.9 Fabric",
+  "mc_version": "1.8.9",
+  "mc_loader": "Fabric",
+  "mc_loader_version": "0.16.0",
+  "kind": "one_client",
+  "user_created": false
+}

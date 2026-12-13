@@ -1,0 +1,31 @@
+accessWidener v2 named
+# Field/method access only, no mixins.
+# Account switcher: the game's session fields are final in vanilla; made writable (field flags only, no mixin).
+accessible field net/minecraft/client/Minecraft user Lnet/minecraft/client/User;
+mutable field net/minecraft/client/Minecraft user Lnet/minecraft/client/User;
+accessible field net/minecraft/client/Minecraft userApiService Lcom/mojang/authlib/minecraft/UserApiService;
+mutable field net/minecraft/client/Minecraft userApiService Lcom/mojang/authlib/minecraft/UserApiService;
+accessible field net/minecraft/client/Minecraft userPropertiesFuture Ljava/util/concurrent/CompletableFuture;
+mutable field net/minecraft/client/Minecraft userPropertiesFuture Ljava/util/concurrent/CompletableFuture;
+accessible field net/minecraft/client/Minecraft profileFuture Ljava/util/concurrent/CompletableFuture;
+mutable field net/minecraft/client/Minecraft profileFuture Ljava/util/concurrent/CompletableFuture;
+accessible field net/minecraft/client/Minecraft profileKeyPairManager Lnet/minecraft/client/multiplayer/ProfileKeyPairManager;
+mutable field net/minecraft/client/Minecraft profileKeyPairManager Lnet/minecraft/client/multiplayer/ProfileKeyPairManager;
+accessible field net/minecraft/client/Minecraft playerSocialManager Lnet/minecraft/client/gui/screens/social/PlayerSocialManager;
+mutable field net/minecraft/client/Minecraft playerSocialManager Lnet/minecraft/client/gui/screens/social/PlayerSocialManager;
+accessible field net/minecraft/client/Minecraft reportingContext Lnet/minecraft/client/multiplayer/chat/report/ReportingContext;
+# Parents of the vanilla screens Vesper swaps (Back must land where vanilla would)
+accessible field net/minecraft/client/gui/screens/worldselection/SelectWorldScreen lastScreen Lnet/minecraft/client/gui/screens/Screen;
+accessible field net/minecraft/client/gui/screens/multiplayer/JoinMultiplayerScreen lastScreen Lnet/minecraft/client/gui/screens/Screen;
+accessible field net/minecraft/client/gui/screens/options/OptionsScreen lastScreen Lnet/minecraft/client/gui/screens/Screen;
+# Create world: Vesper's screen drives the vanilla one (its create action and sub-screens)
+accessible method net/minecraft/client/gui/screens/worldselection/CreateWorldScreen onCreate ()V
+accessible method net/minecraft/client/gui/screens/worldselection/CreateWorldScreen openExperimentsScreen (Lnet/minecraft/world/level/WorldDataConfiguration;)V
+accessible method net/minecraft/client/gui/screens/worldselection/CreateWorldScreen openDataPackSelectionScreen (Lnet/minecraft/world/level/WorldDataConfiguration;)V
+# Settings hub: draw any OptionInstance with Vesper's own controls (caption, value text, slider/cycle value sets)
+accessible field net/minecraft/client/OptionInstance caption Lnet/minecraft/network/chat/Component;
+accessible field net/minecraft/client/OptionInstance toString Ljava/util/function/Function;
+accessible class net/minecraft/client/OptionInstance$ValueSet
+accessible class net/minecraft/client/OptionInstance$SliderableValueSet
+accessible class net/minecraft/client/OptionInstance$CycleableValueSet
+accessible class net/minecraft/client/OptionInstance$CycleableValueSet$ValueSetter

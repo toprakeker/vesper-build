@@ -1,0 +1,130 @@
+// First launch of an instance: pick from curated Modrinth content, grouped. "Install selected" runs
+// the same resolver as the browser (dependencies, incompatibilities), "Skip" goes straight to the game.
+
+import { Tokens } from "tokens.slint";
+import { Theme, Launcher } from "state.slint";
+import { Icons, Icon, SecondaryButton, Skeleton } from "widgets.slint";
+import { AccentButton, IconTile, Modal, Caps, Checkbox, Badge } from "controls.slint";
+import { PresetData } from "data.slint";
+
+component PresetCard inherits Rectangle {
+    in property <PresetData> p;
+    in property <float> s: 1;
+    callback toggled(bool);
+    height: 76px * root.s;
+    border-radius: Tokens.radius-lg;
+    background: !root.p.available ? Tokens.color-glass-fill.transparentize(0.5) : root.p.selected ? Theme.accent-soft : t.has-hover ? Tokens.color-glass-fill-hover : Tokens.color-glass-fill;
+    border-width: 1px;
+    border-color: root.p.selected && root.p.available ? Theme.accent : Tokens.color-glass-rim;
+    animate background, border-color { duration: Tokens.duration-fast; }
+    accessible-role: checkbox;
+    accessible-checked: root.p.selected;
+    accessible-label: root.p.title;
+    t := TouchArea {
+        enabled: root.p.available;
+        mouse-cursor: pointer;
+        clicked => { root.toggled(!root.p.selected); }
+    }
+    HorizontalLayout {
+        padding: 12px * root.s;
+        spacing: 12px * root.s;
+        VerticalLayout { alignment: center; IconTile { size: 46px * root.s; icon: root.p.icon; has-icon: root.p.has-icon; title: root.p.title; dim: !root.p.available; } }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px * root.s;
+            horizontal-stretch: 1;
+            HorizontalLayout {
+                spacing: 6px * root.s;
+                Text { text: root.p.title; font-weight: Tokens.font-weight-semibold; font-size: 14px * root.s; color: root.p.available ? Tokens.color-text : Tokens.color-text-muted; overflow: elide; }
+            }
+            Text { text: root.p.available ? root.p.description : root.p.note; font-size: 12px * root.s; color: root.p.available ? Tokens.color-text-muted : Tokens.color-warning; wrap: word-wrap; overflow: elide; height: 12px * root.s * 1.35 * 2; }
+        }
+        VerticalLayout {
+            alignment: center;
+            Checkbox { checked: root.p.selected && root.p.available; enabled: root.p.available; label: root.p.title; toggled(v) => { root.toggled(v); } }
+        }
+    }
+}
+
+export component OnboardingModal inherits Modal {
+    in property <float> s: 1;
+    in property <string> instance-name;
+    open: Launcher.onboarding-open;
+    dismissable: false;
+    panel-width: 1080px * root.s;
+    panel-height: 800px * root.s;
+
+    property <[string]> group-labels: [@tr("PERFORMANCE"), @tr("HUD & QUALITY OF LIFE"), @tr("RESOURCE PACKS")];
+    property <length> pad: 24px * root.s;
+    property <length> card-h: 76px * root.s;
+    property <length> gap: 10px * root.s;
+
+    VerticalLayout {
+        padding: root.pad;
+        spacing: 14px * root.s;
+        HorizontalLayout {
+            spacing: 14px * root.s;
+            VerticalLayout {
+                spacing: 4px;
+                horizontal-stretch: 1;
+                Text { text: @tr("Set up {}", root.instance-name); font-family: Tokens.font-family-display; font-weight: Tokens.font-weight-bold; font-size: 26px * root.s; color: Tokens.color-text; }
+                Text { text: @tr("Pick what to add before the first start. Everything comes from Modrinth; dependencies and conflicts are checked for you. You can change all of it later under Mods."); font-size: 13px * root.s; color: Tokens.color-text-muted; wrap: word-wrap; }
+            }
+        }
+        flick := Flickable {
+            vertical-stretch: 1;
+            property <length> head-h: 34px * root.s;
+            property <length> row-h: root.card-h + root.gap;
+            property <length> col-w: (self.width - root.gap) / 2;
+            content-height: Launcher.preset-rows * self.row-h + Launcher.preset-headers.length * (self.head-h + 8px * root.s) + 20px;
+            if Launcher.presets-loading: VerticalLayout {
+                y: 0;
+                height: self.preferred-height;
+                spacing: root.gap;
+                for k in 6: Skeleton { height: root.card-h; border-radius: Tokens.radius-lg; }
+            }
+            if !Launcher.presets-loading && Launcher.presets-error != "": Text {
+                y: 0;
+                width: parent.width;
+                text: Launcher.presets-error;
+                wrap: word-wrap;
+                font-size: 13px * root.s;
+                color: Tokens.color-warning;
+            }
+            if !Launcher.presets-loading: Rectangle {
+                y: Launcher.presets-error != "" ? 40px * root.s : 0px;
+                for h in Launcher.preset-headers: Caps {
+                    x: 0;
+                    y: h.rows-before * flick.row-h + h.headers-before * (flick.head-h + 8px * root.s) + 8px * root.s;
+                    height: flick.head-h;
+                    vertical-alignment: center;
+                    s: root.s;
+                    text: root.group-labels[h.group];
+                }
+                for p[i] in Launcher.presets: PresetCard {
+                    x: p.col * (flick.col-w + root.gap);
+                    y: p.rows-before * flick.row-h + p.headers-before * (flick.head-h + 8px * root.s);
+                    width: flick.col-w;
+                    height: root.card-h;
+                    s: root.s;
+                    p: p;
+                    toggled(v) => { Launcher.toggle-preset(i, v); }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 10px * root.s;
+            Text {
+                text: @tr("Renderer mods replace each other: keep either Sodium or Polydium unless you know both work together.");
+                font-size: 12px * root.s;
+                color: Tokens.color-text-secondary;
+                wrap: word-wrap;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            SecondaryButton { button-height: 42px * root.s; font-size: 13.5px * root.s; icon: Icons.download; label: @tr("Import from another launcher"); clicked => { Launcher.open-import(0); } }
+            SecondaryButton { button-height: 42px * root.s; font-size: 13.5px * root.s; label: @tr("Skip"); clicked => { Launcher.onboarding-skip(); } }
+            AccentButton { s: root.s; height: 42px * root.s; icon: Icons.download; label: @tr("Install selected"); enabled: !Launcher.presets-loading; clicked => { Launcher.onboarding-install(); } }
+        }
+    }
+}

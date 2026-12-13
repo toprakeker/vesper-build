@@ -1,0 +1,10 @@
+{
+  "name": "All the Mods",
+  "gameVersion": "1.21.1",
+  "baseModLoader": {
+    "name": "neoforge-21.1.77",
+    "minecraftVersion": "1.21.1",
+    "forgeVersion": "21.1.77",
+    "type": 6
+  }
+}

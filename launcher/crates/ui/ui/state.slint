@@ -1,0 +1,240 @@
+// App state shared by every page and the Rust side (`app.global::<Launcher>()`), plus the runtime
+// theme (accent colour, motion). Pages read and write these directly; Rust owns the logic.
+
+import { Tokens } from "tokens.slint";
+import { InstanceData, ContentItem, BrowseItem, VersionOption, PresetData, PresetHeader, WorldData, ShotData, LogLine, RuntimeData, OptionalData, ImportLauncher, ImportSource, ImportRow } from "data.slint";
+
+export global Theme {
+    in-out property <color> accent: Tokens.color-accent;
+    out property <color> accent-hover: root.accent.brighter(0.14);
+    out property <color> accent-pressed: root.accent.darker(0.18);
+    out property <color> accent-soft: root.accent.transparentize(0.78);
+    out property <color> accent-glow: root.accent.transparentize(0.45);
+    // 0 = no animations, 1 = normal.
+    in-out property <float> motion: 1;
+}
+
+export global Launcher {
+    // ---- Instances ----
+    in-out property <[InstanceData]> instances;
+    in-out property <int> selected: 0;
+    // Long task (install, download, refresh login) shown in the task card.
+    in property <bool> busy;
+    in property <string> busy-title;
+    in property <string> busy-detail;
+    in property <float> busy-progress;
+    in property <bool> busy-cancellable;
+    // Game process.
+    in property <bool> game-running;
+    in property <string> game-status;
+    in property <string> quick-join;
+
+    // ---- Content of the selected instance ----
+    in-out property <int> content-tab: 0;
+    in property <[ContentItem]> content;
+    in property <bool> content-loading;
+    in property <int> updates-count;
+    in-out property <string> content-filter;
+    in property <[WorldData]> worlds;
+    in property <[ShotData]> shots;
+
+    // ---- Mod browser ----
+    in-out property <bool> browser-open;
+    in-out property <int> browser-kind: 0;
+    in-out property <string> browser-query;
+    in-out property <int> browser-sort: 0;
+    in property <[BrowseItem]> browse-results;
+    in property <bool> browse-loading;
+    in property <string> browse-error;
+    in property <int> browse-total;
+    in-out property <int> browse-page: 0;
+    in-out property <int> browse-selected: -1;
+    in property <[VersionOption]> versions;
+    in property <[string]> version-labels;
+    in property <bool> versions-loading;
+    in-out property <int> version-choice: 0;
+    // Install review (plan): optional deps, warnings, conflicts.
+    in-out property <bool> review-open;
+    in property <string> review-title;
+    in property <[string]> review-installs;
+    in property <[string]> review-warnings;
+    in property <[string]> review-conflicts;
+    in-out property <[OptionalData]> review-optional;
+    in property <bool> review-loading;
+
+    // ---- First-launch picker ----
+    in-out property <bool> onboarding-open;
+    in-out property <[PresetData]> presets;
+    in property <[PresetHeader]> preset-headers;
+    in property <int> preset-rows;
+    in property <bool> presets-loading;
+    in property <string> presets-error;
+
+    // ---- Import from another launcher ----
+    in-out property <bool> import-open;
+    // 0 pick an instance, 1 review, 2 importing
+    in-out property <int> import-step: 0;
+    in property <bool> import-loading;
+    in property <string> import-loading-label;
+    in property <[ImportLauncher]> import-launchers;
+    in-out property <int> import-launcher: 0;
+    in property <[ImportSource]> import-sources;
+    in-out property <string> import-path;
+    in property <string> import-error;
+    in property <string> import-title;
+    in property <string> import-subtitle;
+    // 0 new instance, 1 settings only (into the selected instance)
+    in-out property <int> import-mode: 0;
+    in property <bool> import-full-ok: true;
+    in property <string> import-full-note;
+    in property <string> import-target;
+    in-out property <string> import-name;
+    in-out property <bool> import-link;
+    in-out property <bool> import-vesper;
+    in property <[ImportRow]> import-rows;
+    in property <int> import-mods-total;
+    in property <int> import-mods-found;
+    in property <int> import-mods-local;
+    in property <int> import-mods-disabled;
+    in property <int> import-mods-skipped;
+    in property <int> import-mods-deps;
+    in property <[string]> import-warnings;
+    in property <string> import-total;
+    in property <float> import-progress;
+    in property <string> import-progress-label;
+    in property <string> import-progress-detail;
+
+    // ---- Logs ----
+    in-out property <bool> logs-open;
+    in property <[LogLine]> log-lines;
+    in-out property <string> log-filter;
+    in-out property <int> log-level: 0;
+    in property <string> log-source;
+
+    // ---- Dialogs ---- 0 none, 1 text prompt, 2 confirm, 3 crash
+    in-out property <int> dialog: 0;
+    in property <string> dialog-title;
+    in property <string> dialog-body;
+    in property <string> dialog-confirm;
+    in property <bool> dialog-danger;
+    in-out property <string> dialog-input;
+    in property <[string]> dialog-list;
+    in property <string> crash-headline;
+    in property <string> crash-culprit;
+    in property <string> crash-evidence;
+    in property <[string]> crash-tail;
+
+    // ---- Launcher settings ----
+    in-out property <int> s-language: 0;       // 0 Türkçe, 1 English
+    in-out property <int> s-accent: 0;
+    in property <[color]> accents;
+    in-out property <int> s-launch-behaviour: 1; // 0 keep open, 1 minimise, 2 close
+    in-out property <bool> s-reopen: true;
+    in-out property <bool> s-start-with-os;
+    in-out property <bool> s-check-updates: true;
+    in-out property <int> s-channel: 0;          // 0 stable, 1 beta
+    in-out property <int> s-default-memory: 4096;
+    in-out property <string> s-default-jvm;
+    in-out property <string> s-default-java;
+    in-out property <int> s-concurrency: 8;
+    in-out property <string> s-cache-dir;
+    in-out property <string> s-instances-dir;
+    in-out property <bool> s-animations: true;
+    in-out property <bool> s-reduce-motion;
+    in-out property <bool> s-discord;
+    in-out property <bool> s-auto-refresh: true;
+    in-out property <bool> s-open-log;
+    in property <[RuntimeData]> runtimes;
+    in property <string> cache-size;
+    in property <string> update-status;
+    in property <string> data-dir;
+    in property <string> modrinth-app;
+
+    // ---- Selected instance settings ----
+    in-out property <string> i-name;
+    in-out property <string> i-subtitle;
+    in-out property <int> i-art: 0;
+    in-out property <string> i-cover;
+    in-out property <string> i-version;
+    in property <string> i-loader-version;
+    in-out property <int> i-memory: 4096;
+    in-out property <string> i-jvm;
+    in-out property <string> i-game-args;
+    in-out property <string> i-java;
+    in-out property <string> i-width;
+    in-out property <string> i-height;
+    in-out property <bool> i-fullscreen;
+    in-out property <string> i-env;
+    in-out property <string> i-pre;
+    in-out property <string> i-post;
+    in-out property <string> i-quick-join;
+    in property <string> i-dir;
+    in property <[string]> game-versions;
+    in property <int> game-version-index;
+    in property <[bool]> settings-matches: [true, true, true, true, true, true, true, true, true, true, true, true];
+    in-out property <string> settings-query;
+    in property <int> system-memory-mb: 16384;
+
+    // ---- Callbacks ----
+    callback play();
+    callback join-quick();
+    callback kill-game();
+    callback select-instance(int);
+    callback create-instance();
+    callback rename-instance();
+    callback duplicate-instance();
+    callback delete-instance();
+    callback export-instance();
+    callback import-pack();
+    callback open-folder(string);
+    callback set-content-tab(int);
+    callback toggle-content(string, bool);
+    callback remove-content(string);
+    callback update-all();
+    callback check-updates();
+    callback refresh-content();
+    callback open-browser();
+    callback browse-search();
+    callback browse-select(int);
+    callback browse-install();
+    callback toggle-optional(int, bool);
+    callback review-confirm();
+    callback review-cancel();
+    callback toggle-preset(int, bool);
+    callback onboarding-install();
+    callback onboarding-skip();
+    callback dialog-accept();
+    callback dialog-cancel();
+    callback open-logs();
+    callback copy-logs();
+    callback upload-logs();
+    callback log-filter-changed();
+    callback settings-changed();
+    callback instance-settings-changed();
+    callback change-version();
+    callback java-download();
+    callback java-remove(string);
+    callback clear-cache();
+    callback check-launcher-update();
+    callback open-shot(string);
+    callback copy-shot(string);
+    callback open-world(string);
+    callback backup-world(string);
+    callback cancel-busy();
+    callback disable-culprit();
+    callback open-crash-report();
+    callback pick-cover();
+    callback settings-search(string);
+    callback refresh-login();
+    // 0 = into a new instance, 1 = settings only into the selected instance.
+    callback open-import(int);
+    callback import-select-launcher(int);
+    callback import-scan-path();
+    callback import-pick(int);
+    callback import-toggle(int, bool);
+    callback import-set-mode(int);
+    callback import-options-changed();
+    callback import-start();
+    callback import-back();
+    callback import-cancel();
+}

@@ -1,0 +1,210 @@
+[
+ {
+  "id": "gI5KZI8V",
+  "project_id": "w7ThoJFB",
+  "name": "Zoomify 2.15.2+1.21.11",
+  "version_number": "2.15.2+1.21.11",
+  "version_type": "release",
+  "game_versions": [
+   "1.21.11"
+  ],
+  "loaders": [
+   "fabric"
+  ],
+  "date_published": "2026-02-08T02:09:17.531783Z",
+  "dependencies": [
+   {
+    "version_id": null,
+    "project_id": "mOgUt4GM",
+    "file_name": null,
+    "dependency_type": "optional"
+   },
+   {
+    "version_id": null,
+    "project_id": "P7dR8mSH",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "1eAoo2KR",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "Ha28R6CL",
+    "file_name": null,
+    "dependency_type": "required"
+   }
+  ],
+  "files": [
+   {
+    "hashes": {
+     "sha1": "e1f738a9026e9f087d96861935f994b010b8131a",
+     "sha512": "de9d6097445175f6ef3e93475136fd67d29fc14fd26a6f19e63714efa6cf0961af5d270a95b65c4099a38517c3f91815fe4a1aa21b0acd84230398be2a6e3e24"
+    },
+    "url": "https://cdn.modrinth.com/data/w7ThoJFB/versions/gI5KZI8V/zoomify-2.15.2%2B1.21.11.jar",
+    "filename": "zoomify-2.15.2+1.21.11.jar",
+    "primary": true,
+    "size": 873443
+   }
+  ]
+ },
+ {
+  "id": "YphN3CnL",
+  "project_id": "w7ThoJFB",
+  "name": "Zoomify 2.15.1+1.21.11",
+  "version_number": "2.15.1+1.21.11",
+  "version_type": "release",
+  "game_versions": [
+   "1.21.11"
+  ],
+  "loaders": [
+   "fabric"
+  ],
+  "date_published": "2026-01-15T11:13:13.586551Z",
+  "dependencies": [
+   {
+    "version_id": null,
+    "project_id": "P7dR8mSH",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "mOgUt4GM",
+    "file_name": null,
+    "dependency_type": "optional"
+   },
+   {
+    "version_id": null,
+    "project_id": "Ha28R6CL",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "1eAoo2KR",
+    "file_name": null,
+    "dependency_type": "required"
+   }
+  ],
+  "files": [
+   {
+    "hashes": {
+     "sha512": "fb0888c8302d97ac6bb5daea5345ab80fbda3b537d9920fefab2b2d35b5bf7ac71a857fa64120de9693419abab4e85d4f25d98eb6bd9a19c778625eb110f4b28",
+     "sha1": "7703e9914735142499bde794f192c5ff6e4b8dc7"
+    },
+    "url": "https://cdn.modrinth.com/data/w7ThoJFB/versions/YphN3CnL/zoomify-2.15.1%2B1.21.11.jar",
+    "filename": "zoomify-2.15.1+1.21.11.jar",
+    "primary": true,
+    "size": 874897
+   }
+  ]
+ },
+ {
+  "id": "LNLOUu9x",
+  "project_id": "w7ThoJFB",
+  "name": "Zoomify 2.15.0+1.21.11",
+  "version_number": "2.15.0+1.21.11",
+  "version_type": "release",
+  "game_versions": [
+   "1.21.11"
+  ],
+  "loaders": [
+   "fabric"
+  ],
+  "date_published": "2026-01-14T16:41:39.823178Z",
+  "dependencies": [
+   {
+    "version_id": null,
+    "project_id": "mOgUt4GM",
+    "file_name": null,
+    "dependency_type": "optional"
+   },
+   {
+    "version_id": null,
+    "project_id": "P7dR8mSH",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "Ha28R6CL",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "1eAoo2KR",
+    "file_name": null,
+    "dependency_type": "required"
+   }
+  ],
+  "files": [
+   {
+    "hashes": {
+     "sha1": "c93d318e1b8cd9866ab8c40f3794c465afee25b9",
+     "sha512": "d332e7370f19a2a0839d7b875461fa827e3165169ca3baf06a0121f6e21506ec5ffe4033baaabbe1d4266342f392ad6751777418aca5b8ed8b4ef96d59793853"
+    },
+    "url": "https://cdn.modrinth.com/data/w7ThoJFB/versions/LNLOUu9x/zoomify-2.15.0%2B1.21.11.jar",
+    "filename": "zoomify-2.15.0+1.21.11.jar",
+    "primary": true,
+    "size": 874895
+   }
+  ]
+ },
+ {
+  "id": "6T6WQ6NZ",
+  "project_id": "w7ThoJFB",
+  "name": "Zoomify 2.14.6 for MC 1.21.11",
+  "version_number": "2.14.6+1.21.11",
+  "version_type": "release",
+  "game_versions": [
+   "1.21.11"
+  ],
+  "loaders": [
+   "fabric"
+  ],
+  "date_published": "2025-12-09T18:57:38.499215Z",
+  "dependencies": [
+   {
+    "version_id": null,
+    "project_id": "1eAoo2KR",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "mOgUt4GM",
+    "file_name": null,
+    "dependency_type": "optional"
+   },
+   {
+    "version_id": null,
+    "project_id": "Ha28R6CL",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "P7dR8mSH",
+    "file_name": null,
+    "dependency_type": "required"
+   }
+  ],
+  "files": [
+   {
+    "hashes": {
+     "sha1": "38ff2623e3697e766f170e0d2e496347dd6bf1f9",
+     "sha512": "3a164fe4af7521ea8a6653d3e004e2d1ccc77c29afbf38b52a85a58eb6ddf6b1d2c6f896a0eeb08c32488819f4834b2d3818ebc61a5e8b40a4b09ffd779ff80f"
+    },
+    "url": "https://cdn.modrinth.com/data/w7ThoJFB/versions/6T6WQ6NZ/Zoomify-2.14.6%2B1.21.11.jar",
+    "filename": "Zoomify-2.14.6+1.21.11.jar",
+    "primary": true,
+    "size": 1870555
+   }
+  ]
+ }
+]

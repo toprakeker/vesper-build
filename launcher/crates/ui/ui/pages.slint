@@ -1,0 +1,937 @@
+// Instances, Mods, Settings and Account pages.
+
+import { Tokens } from "tokens.slint";
+import { Theme } from "state.slint";
+import { Icons, Icon, SolidIcon, Glass, PrimaryButton, SecondaryButton, Chip, Toggle, Skeleton, Avatar, PageHeader, SettingCard, Link } from "widgets.slint";
+import { InstanceData, ModData } from "data.slint";
+
+// ---------------------------------------------------------------- Instances
+
+component InstanceTile inherits Rectangle {
+    in property <InstanceData> data;
+    in property <bool> selected;
+    in property <float> s: 1;
+    callback clicked();
+    property <bool> hovered: touch.has-hover;
+    border-radius: Tokens.radius-lg * root.s;
+    background: Tokens.color-surface-raised;
+    drop-shadow-blur: root.selected ? 30px : Tokens.shadow-card-blur;
+    drop-shadow-offset-y: root.selected ? 6px : Tokens.shadow-card-y;
+    drop-shadow-color: root.selected ? Theme.accent-glow : Tokens.shadow-card-color;
+    accessible-role: button;
+    accessible-label: root.data.name;
+    accessible-action-default => { root.clicked(); }
+    Rectangle {
+        border-radius: parent.border-radius;
+        clip: true;
+        Image {
+            width: parent.width * (root.hovered ? 1.05 : 1.0);
+            height: parent.height * (root.hovered ? 1.05 : 1.0);
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            source: root.data.art;
+            image-fit: cover;
+            animate width, height { duration: Tokens.spring-gentle-duration; easing: Tokens.spring-gentle-easing; }
+        }
+        Rectangle { background: @linear-gradient(180deg, #0b0e1300 35%, #0b0e13eb 100%); }
+        Rectangle {
+            background: Tokens.color-bg;
+            opacity: root.selected || root.hovered ? 0 : 0.25;
+            animate opacity { duration: Tokens.duration-base; }
+        }
+        Chip { x: 20px * root.s; y: 20px * root.s; text: root.data.loader; strong: true; font-size: 12px * root.s; }
+        VerticalLayout {
+            x: 20px * root.s;
+            width: parent.width - 40px * root.s;
+            height: self.preferred-height;
+            y: parent.height - self.height - 18px * root.s;
+            Text {
+                text: root.data.name;
+                font-family: Tokens.font-family-display;
+                font-weight: Tokens.font-weight-semibold;
+                font-size: 26px * root.s;
+                color: Tokens.color-text;
+                overflow: elide;
+            }
+            Text {
+                text: "Minecraft " + root.data.version + "  ·  " + root.data.mods + " mods";
+                font-size: 13px * root.s;
+                color: Tokens.color-text-muted;
+            }
+        }
+    }
+    Rectangle {
+        border-radius: parent.border-radius;
+        border-width: root.selected ? 2px : 1px;
+        border-color: root.selected ? Theme.accent : root.hovered ? Tokens.color-glass-rim-strong : Tokens.color-glass-rim;
+        animate border-color { duration: Tokens.duration-fast; }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component InfoRow inherits HorizontalLayout {
+    in property <string> icon;
+    in property <string> label;
+    in property <string> value;
+    in property <float> s: 1;
+    spacing: 10px * root.s;
+    VerticalLayout { alignment: center; Icon { icon: root.icon; size: 16px * root.s; color: Tokens.color-text-secondary; } }
+    Text { text: root.label; vertical-alignment: center; font-size: 13px * root.s; color: Tokens.color-text-secondary; }
+    Rectangle { }
+    Text { text: root.value; vertical-alignment: center; font-size: 13px * root.s; font-weight: Tokens.font-weight-medium; color: Tokens.color-text; overflow: elide; }
+}
+
+export component InstancesPage inherits Rectangle {
+    in property <float> s: 1;
+    in property <length> margin: 56px;
+    in property <length> top: 72px;
+    in property <[InstanceData]> instances;
+    in-out property <int> selected;
+    in property <bool> can-play;
+    in property <image> frost;
+    in property <length> frost-width;
+    in property <length> frost-height;
+    callback play();
+    callback open-folder();
+
+    property <InstanceData> current: root.instances[root.selected];
+    property <length> panel-w: 360px * root.s;
+    property <length> gap: 20px * root.s;
+
+    header := PageHeader {
+        x: root.margin;
+        y: root.top + 20px * root.s;
+        width: root.width - root.margin * 2;
+        s: root.s;
+        title: "Instances";
+        subtitle: "Each instance keeps its own mods, worlds and settings. The selected one is what Play starts.";
+    }
+
+    property <length> content-y: header.y + header.preferred-height + 28px * root.s;
+    property <length> grid-w: root.width - root.margin * 2 - root.panel-w - root.gap;
+    property <length> tile-w: (root.grid-w - root.gap) / 2;
+    property <length> tile-h: (root.height - root.content-y - root.margin * 0.8 - root.gap) / 2;
+
+    for inst[i] in root.instances: InstanceTile {
+        x: root.margin + Math.mod(i, 2) * (root.tile-w + root.gap);
+        y: root.content-y + Math.floor(i / 2) * (root.tile-h + root.gap);
+        width: root.tile-w;
+        height: root.tile-h;
+        s: root.s;
+        data: inst;
+        selected: i == root.selected;
+        clicked => { root.selected = i; }
+    }
+
+    Glass {
+        x: root.width - root.margin - root.panel-w;
+        y: root.content-y;
+        width: root.panel-w;
+        height: root.height - self.y - root.margin * 0.8;
+        radius: Tokens.radius-xl * root.s;
+        frost: root.frost;
+        frost-width: root.frost-width;
+        frost-height: root.frost-height;
+
+        VerticalLayout {
+            padding: 14px * root.s;
+            spacing: 0px;
+            Rectangle {
+                height: root.panel-w * 0.46;
+                border-radius: (Tokens.radius-xl - 14px) * root.s + 4px;
+                clip: true;
+                Image { source: root.current.art; image-fit: cover; width: parent.width; height: parent.height; }
+            }
+            VerticalLayout {
+                padding: 10px * root.s;
+                padding-top: 18px * root.s;
+                spacing: 12px * root.s;
+                Text {
+                    text: root.current.name;
+                    font-family: Tokens.font-family-display;
+                    font-weight: Tokens.font-weight-semibold;
+                    font-size: 24px * root.s;
+                    color: Tokens.color-text;
+                    overflow: elide;
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: 8px * root.s;
+                    Chip { text: root.current.loader + " " + root.current.version; font-size: 12px * root.s; tint: Tokens.color-text; }
+                    Chip { text: root.current.mods + " mods"; font-size: 12px * root.s; tint: Tokens.color-text; }
+                }
+                Text {
+                    text: root.current.description;
+                    font-size: 13px * root.s;
+                    color: Tokens.color-text-muted;
+                    wrap: word-wrap;
+                    overflow: elide;
+                    height: 13px * root.s * 1.35 * 3;
+                }
+                Rectangle { height: 1px; background: Tokens.color-glass-rim; }
+                InfoRow { s: root.s; icon: Icons.clock; label: "Last played"; value: root.current.last-played; }
+                InfoRow { s: root.s; icon: Icons.play; label: "Playtime"; value: root.current.playtime; }
+                InfoRow { s: root.s; icon: Icons.memory-stick; label: "Memory"; value: root.current.memory; }
+            }
+            Rectangle { }
+            // Text column is inset 10px inside the 14px panel padding; the Play face lines up with it
+            // (its 6px hover room hangs into the padding).
+            HorizontalLayout {
+                padding-left: 10px * root.s - 6px;
+                padding-right: 10px * root.s;
+                padding-bottom: 6px * root.s;
+                spacing: 10px * root.s - 6px;
+                PrimaryButton {
+                    face-width: root.panel-w - 110px * root.s;
+                    face-height: 52px * root.s;
+                    font-size: 17px * root.s;
+                    enabled: root.can-play;
+                    clicked => { root.play(); }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    SecondaryButton {
+                        width: 52px * root.s;
+                        button-height: 52px * root.s;
+                        icon: Icons.folder;
+                        font-size: 15px * root.s;
+                        clicked => { root.open-folder(); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Mods
+
+component ModCard inherits Rectangle {
+    in property <ModData> data;
+    in property <float> s: 1;
+    callback toggled(bool);
+    property <bool> hovered: touch.has-hover;
+    border-radius: Tokens.radius-lg * root.s;
+    background: root.hovered ? Tokens.color-glass-fill-hover : Tokens.color-glass-fill;
+    border-width: 1px;
+    border-color: root.hovered ? Tokens.color-glass-rim-strong : Tokens.color-glass-rim;
+    animate background, border-color { duration: Tokens.duration-fast; }
+    touch := TouchArea { }
+    VerticalLayout {
+        padding: 18px * root.s;
+        spacing: 10px * root.s;
+        HorizontalLayout {
+            spacing: 14px * root.s;
+            Rectangle {
+                width: 44px * root.s;
+                height: 44px * root.s;
+                border-radius: Tokens.radius-md * root.s;
+                background: root.data.tint.transparentize(0.82);
+                border-width: 1px;
+                border-color: root.data.tint.transparentize(0.6);
+                opacity: root.data.enabled ? 1 : 0.5;
+                Text {
+                    text: root.data.initial;
+                    font-family: Tokens.font-family-display;
+                    font-weight: Tokens.font-weight-bold;
+                    font-size: 20px * root.s;
+                    color: root.data.tint;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                Text {
+                    text: root.data.name;
+                    font-weight: Tokens.font-weight-semibold;
+                    font-size: 15px * root.s;
+                    color: root.data.enabled ? Tokens.color-text : Tokens.color-text-muted;
+                    overflow: elide;
+                }
+                Text {
+                    text: "by " + root.data.author;
+                    font-size: 12px * root.s;
+                    color: Tokens.color-text-secondary;
+                    overflow: elide;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                Toggle {
+                    label: "Enable " + root.data.name;
+                    checked: root.data.enabled;
+                    toggled(v) => { root.toggled(v); }
+                }
+            }
+        }
+        Text {
+            text: root.data.description;
+            font-size: 13px * root.s;
+            color: root.data.enabled ? Tokens.color-text-muted : Tokens.color-text-secondary;
+            wrap: word-wrap;
+            overflow: elide;
+            height: 13px * root.s * 1.35 * 2;
+        }
+        HorizontalLayout {
+            spacing: 8px * root.s;
+            Chip { text: root.data.category; font-size: 11px * root.s; }
+            Rectangle { }
+            Text {
+                text: "v" + root.data.version;
+                vertical-alignment: center;
+                font-size: 12px * root.s;
+                color: Tokens.color-text-secondary;
+            }
+        }
+    }
+}
+
+component FilterChip inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    in property <float> s: 1;
+    callback clicked();
+    height: 36px * root.s;
+    width: label.preferred-width + 28px * root.s;
+    border-radius: self.height / 2;
+    background: root.active ? Theme.accent : touch.has-hover ? Tokens.color-glass-fill-hover : Tokens.color-glass-fill;
+    border-width: root.active ? 0px : 1px;
+    border-color: Tokens.color-glass-rim;
+    animate background { duration: Tokens.duration-fast; easing: Tokens.easing-standard; }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    label := Text {
+        text: root.text;
+        font-weight: Tokens.font-weight-medium;
+        font-size: 13px * root.s;
+        color: root.active ? Tokens.color-on-accent : Tokens.color-text-muted;
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export component ModsPage inherits Rectangle {
+    in property <float> s: 1;
+    in property <length> margin: 56px;
+    in property <length> top: 72px;
+    in property <[ModData]> mods;
+    in property <int> mods-total;
+    in property <int> mods-enabled;
+    in property <string> instance-name;
+    in-out property <string> filter: "All";
+    in-out property <string> query;
+    callback filter-changed(string, string);
+    callback toggle-mod(int, bool);
+    callback check-updates();
+
+    property <[string]> categories: ["All", "Performance", "Visuals", "Utility", "Library"];
+
+    header := PageHeader {
+        x: root.margin;
+        y: root.top + 20px * root.s;
+        width: root.width - root.margin * 2 - 220px * root.s;
+        s: root.s;
+        title: "Mods";
+        subtitle: root.instance-name + " · " + root.mods-enabled + " of " + root.mods-total + " enabled";
+    }
+    SecondaryButton {
+        x: root.width - root.margin - self.width;
+        y: header.y + 6px * root.s;
+        button-height: 44px * root.s;
+        font-size: 14px * root.s;
+        icon: Icons.refresh-cw;
+        label: "Check for updates";
+        clicked => { root.check-updates(); }
+    }
+
+    toolbar := HorizontalLayout {
+        x: root.margin;
+        y: header.y + header.preferred-height + 24px * root.s;
+        width: root.width - root.margin * 2;
+        height: 44px * root.s;
+        spacing: 10px * root.s;
+        search := Rectangle {
+            width: 300px * root.s;
+            border-radius: Tokens.radius-md;
+            background: Tokens.color-glass-fill;
+            border-width: 1px;
+            border-color: input.has-focus ? Tokens.color-focus-ring : Tokens.color-glass-rim;
+            HorizontalLayout {
+                padding-left: 14px * root.s;
+                padding-right: 14px * root.s;
+                spacing: 10px * root.s;
+                VerticalLayout { alignment: center; Icon { icon: Icons.search; size: 17px * root.s; color: Tokens.color-text-secondary; } }
+                Rectangle {
+                    if input.text == "": Text {
+                        x: 0;
+                        text: "Search mods";
+                        font-size: 14px * root.s;
+                        color: Tokens.color-text-secondary;
+                    }
+                    input := TextInput {
+                        text <=> root.query;
+                        font-size: 14px * root.s;
+                        color: Tokens.color-text;
+                        vertical-alignment: center;
+                        selection-background-color: Theme.accent-soft;
+                        edited => { root.filter-changed(root.filter, self.text); }
+                    }
+                }
+            }
+        }
+        Rectangle { width: 8px * root.s; }
+        for c in root.categories: VerticalLayout {
+            alignment: center;
+            FilterChip {
+                s: root.s;
+                text: c;
+                active: c == root.filter;
+                clicked => {
+                    root.filter = c;
+                    root.filter-changed(c, root.query);
+                }
+            }
+        }
+        Rectangle { }
+    }
+
+    property <int> cols: root.width >= 1500px ? 4 : 3;
+    property <length> gap: 16px * root.s;
+    property <length> card-w: (root.width - root.margin * 2 - (root.cols - 1) * root.gap) / root.cols;
+    property <length> card-h: 150px * root.s;
+
+    Flickable {
+        x: root.margin - 12px;
+        y: toolbar.y + toolbar.height + 24px * root.s;
+        width: root.width - root.margin * 2 + 24px;
+        height: root.height - self.y;
+        content-height: Math.ceil(root.mods.length / root.cols) * (root.card-h + root.gap) + root.margin;
+        for m[i] in root.mods: ModCard {
+            x: 12px + Math.mod(i, root.cols) * (root.card-w + root.gap);
+            y: Math.floor(i / root.cols) * (root.card-h + root.gap);
+            width: root.card-w;
+            height: root.card-h;
+            s: root.s;
+            data: m;
+            toggled(v) => { root.toggle-mod(i, v); }
+        }
+        if root.mods.length == 0: Text {
+            // (empty state)
+            x: 12px;
+            y: 24px;
+            text: "No mods match \"" + root.query + "\".";
+            font-size: 15px * root.s;
+            color: Tokens.color-text-muted;
+        }
+    }
+    // Scroll edge: content fades out under the window edge instead of being cut by a hard line.
+    Rectangle {
+        y: root.height - self.height;
+        height: 56px * root.s;
+        background: @linear-gradient(180deg, #10141b00 0%, #10141bf2 100%);
+    }
+}
+
+// ---------------------------------------------------------------- Settings
+
+component SideItem inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <bool> active;
+    in property <float> s: 1;
+    callback clicked();
+    height: 42px * root.s;
+    border-radius: Tokens.radius-md;
+    background: root.active ? Theme.accent : touch.has-hover ? Tokens.color-glass-fill-hover : transparent;
+    animate background { duration: Tokens.duration-fast; easing: Tokens.easing-standard; }
+    accessible-role: tab;
+    accessible-label: root.label;
+    accessible-item-selected: root.active;
+    accessible-action-default => { root.clicked(); }
+    HorizontalLayout {
+        padding-left: 14px * root.s;
+        spacing: 12px * root.s;
+        VerticalLayout { alignment: center; Icon { icon: root.icon; size: 18px * root.s; color: root.active ? Tokens.color-on-accent : Tokens.color-text-muted; } }
+        Text {
+            text: root.label;
+            vertical-alignment: center;
+            font-weight: Tokens.font-weight-medium;
+            font-size: 14px * root.s;
+            color: root.active ? Tokens.color-on-accent : Tokens.color-text-muted;
+        }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component MemorySlider inherits Rectangle {
+    in-out property <int> value: 6;
+    in property <int> minimum: 2;
+    in property <int> maximum: 16;
+    in property <float> s: 1;
+    callback changed(int);
+    height: 24px * root.s;
+    property <float> f: (root.value - root.minimum) / (root.maximum - root.minimum);
+    accessible-role: slider;
+    accessible-label: "Memory";
+    accessible-value: root.value + " GB";
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        height: 6px * root.s;
+        border-radius: self.height / 2;
+        background: Tokens.color-surface-active;
+    }
+    Rectangle {
+        x: 0;
+        y: (parent.height - self.height) / 2;
+        width: parent.width * root.f;
+        height: 6px * root.s;
+        border-radius: self.height / 2;
+        background: Theme.accent;
+        animate width { duration: Tokens.spring-press-duration; easing: Tokens.spring-press-easing; }
+    }
+    knob := Rectangle {
+        width: 20px * root.s;
+        height: self.width;
+        border-radius: self.width / 2;
+        x: parent.width * root.f - self.width / 2;
+        y: (parent.height - self.height) / 2;
+        background: Tokens.color-on-accent;
+        drop-shadow-blur: 8px;
+        drop-shadow-color: Theme.accent-glow;
+        animate x { duration: Tokens.spring-press-duration; easing: Tokens.spring-press-easing; }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        function set(px: length) {
+            root.value = Math.clamp(Math.round(px / root.width * (root.maximum - root.minimum)) + root.minimum, root.minimum, root.maximum);
+            root.changed(root.value);
+        }
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { self.set(self.mouse-x); } }
+        moved => { if (self.pressed) { self.set(self.mouse-x); } }
+    }
+}
+
+component Field inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    in property <float> s: 1;
+    height: 40px * root.s;
+    border-radius: Tokens.radius-md;
+    background: Tokens.color-bg-deep.transparentize(0.4);
+    border-width: 1px;
+    border-color: Tokens.color-stroke-strong;
+    HorizontalLayout {
+        padding-left: 14px * root.s;
+        padding-right: 12px * root.s;
+        spacing: 10px * root.s;
+        Text { text: root.text; vertical-alignment: center; font-size: 13px * root.s; color: Tokens.color-text; overflow: elide; horizontal-stretch: 1; }
+        if root.icon != "": VerticalLayout { alignment: center; Icon { icon: root.icon; size: 16px * root.s; color: Tokens.color-text-secondary; } }
+    }
+}
+
+export component SettingsPage inherits Rectangle {
+    in property <float> s: 1;
+    in property <length> margin: 56px;
+    in property <length> top: 72px;
+    in property <string> java;
+    in property <string> instance-dir;
+    in property <string> launcher-version;
+    in-out property <int> memory-gb: 6;
+    in-out property <int> section: 0;
+    in-out property <bool> close-on-launch: true;
+    in-out property <bool> fullscreen: false;
+    in-out property <bool> reduce-motion: false;
+    in-out property <bool> auto-update: true;
+    in property <image> frost;
+    in property <length> frost-width;
+    in property <length> frost-height;
+    callback open-folder();
+
+    header := PageHeader {
+        x: root.margin;
+        y: root.top + 20px * root.s;
+        width: root.width - root.margin * 2;
+        s: root.s;
+        title: "Settings";
+        subtitle: "Applies to the selected instance unless noted. Changes save as you go.";
+    }
+
+    Glass {
+        x: root.margin;
+        y: header.y + header.preferred-height + 28px * root.s;
+        width: root.width - root.margin * 2;
+        // Hug the content; scroll only when the window is too short for it.
+        height: min(root.height - self.y - root.margin * 0.8, max(content.preferred-height, 300px * root.s) + 28px * root.s);
+        radius: Tokens.radius-xl * root.s;
+        frost: root.frost;
+        frost-width: root.frost-width;
+        frost-height: root.frost-height;
+
+        HorizontalLayout {
+            padding: 14px * root.s;
+            spacing: 0px;
+            VerticalLayout {
+                width: 220px * root.s;
+                padding: 8px * root.s;
+                spacing: 4px * root.s;
+                Text {
+                    text: "INSTANCE";
+                    font-size: 11px * root.s;
+                    font-weight: Tokens.font-weight-semibold;
+                    letter-spacing: 11px * root.s * Tokens.font-tracking-caps;
+                    color: Tokens.color-text-secondary;
+                }
+                Rectangle { height: 4px * root.s; }
+                SideItem { s: root.s; icon: Icons.gamepad-2; label: "Game"; active: root.section == 0; clicked => { root.section = 0; } }
+                SideItem { s: root.s; icon: Icons.coffee; label: "Java"; active: root.section == 1; clicked => { root.section = 1; } }
+                Rectangle { height: 16px * root.s; }
+                Text {
+                    text: "LAUNCHER";
+                    font-size: 11px * root.s;
+                    font-weight: Tokens.font-weight-semibold;
+                    letter-spacing: 11px * root.s * Tokens.font-tracking-caps;
+                    color: Tokens.color-text-secondary;
+                }
+                Rectangle { height: 4px * root.s; }
+                SideItem { s: root.s; icon: Icons.settings; label: "General"; active: root.section == 2; clicked => { root.section = 2; } }
+                SideItem { s: root.s; icon: Icons.info; label: "About"; active: root.section == 3; clicked => { root.section = 3; } }
+                Rectangle { }
+            }
+            Rectangle { width: 1px; background: Tokens.color-glass-rim; }
+            Flickable {
+                content := VerticalLayout {
+                    padding: 22px * root.s;
+                    padding-left: 30px * root.s;
+                    spacing: 12px * root.s;
+                    alignment: start;
+                    if root.section == 0: VerticalLayout {
+                        spacing: 12px * root.s;
+                        SettingCard {
+                            s: root.s;
+                            icon: Icons.memory-stick;
+                            title: "Memory";
+                            description: "How much RAM Minecraft may use. 6 GB suits Vesper's mod set.";
+                            VerticalLayout {
+                                alignment: center;
+                                width: 300px * root.s;
+                                spacing: 6px * root.s;
+                                HorizontalLayout {
+                                    spacing: 14px * root.s;
+                                    VerticalLayout {
+                                        spacing: 4px * root.s;
+                                        MemorySlider { s: root.s; value <=> root.memory-gb; }
+                                        HorizontalLayout {
+                                            Text { text: "2 GB"; font-size: 11px * root.s; color: Tokens.color-text-secondary; }
+                                            Rectangle { }
+                                            Text { text: "16 GB"; font-size: 11px * root.s; color: Tokens.color-text-secondary; }
+                                        }
+                                    }
+                                    Text {
+                                        text: root.memory-gb + " GB";
+                                        vertical-alignment: center;
+                                        horizontal-alignment: right;
+                                        width: 48px * root.s;
+                                        font-weight: Tokens.font-weight-semibold;
+                                        font-size: 14px * root.s;
+                                        color: Tokens.color-text;
+                                    }
+                                }
+                            }
+                        }
+                        SettingCard {
+                            s: root.s;
+                            icon: Icons.maximize;
+                            title: "Fullscreen";
+                            description: "Start the game in fullscreen instead of a window.";
+                            VerticalLayout { alignment: center; Toggle { label: "Fullscreen"; checked <=> root.fullscreen; } }
+                        }
+                        SettingCard {
+                            s: root.s;
+                            icon: Icons.folder;
+                            title: "Instance folder";
+                            description: root.instance-dir;
+                            VerticalLayout {
+                                alignment: center;
+                                SecondaryButton {
+                                    button-height: 38px * root.s;
+                                    font-size: 13px * root.s;
+                                    icon: Icons.external-link;
+                                    label: "Open";
+                                    clicked => { root.open-folder(); }
+                                }
+                            }
+                        }
+                    }
+                    if root.section == 1: VerticalLayout {
+                        spacing: 12px * root.s;
+                        SettingCard {
+                            s: root.s;
+                            icon: Icons.coffee;
+                            title: "Java runtime";
+                            description: "Vesper downloads the Java version Minecraft asks for.";
+                            VerticalLayout { alignment: center; width: 260px * root.s; Field { s: root.s; text: root.java; icon: Icons.chevron-down; } }
+                        }
+                        SettingCard {
+                            s: root.s;
+                            icon: Icons.cpu;
+                            title: "JVM arguments";
+                            description: "Extra flags after Vesper's defaults. Leave empty unless you know you need them.";
+                            VerticalLayout { alignment: center; width: 260px * root.s; Field { s: root.s; text: "-XX:+UseZGC -XX:+ZGenerational"; } }
+                        }
+                    }
+                    if root.section == 2: VerticalLayout {
+                        spacing: 12px * root.s;
+                        SettingCard {
+                            s: root.s;
+                            icon: Icons.log-out;
+                            title: "Close the launcher when the game starts";
+                            description: "Frees its memory while you play. It reopens when the game exits.";
+                            VerticalLayout { alignment: center; Toggle { label: "Close on launch"; checked <=> root.close-on-launch; } }
+                        }
+                        SettingCard {
+                            s: root.s;
+                            icon: Icons.download;
+                            title: "Update the Vesper mod set automatically";
+                            description: "Checks once at start and downloads updates in the background.";
+                            VerticalLayout { alignment: center; Toggle { label: "Auto update"; checked <=> root.auto-update; } }
+                        }
+                        SettingCard {
+                            s: root.s;
+                            icon: Icons.sparkles;
+                            title: "Reduce motion";
+                            description: "Cross-fades instead of sliding pages and springy buttons.";
+                            VerticalLayout { alignment: center; Toggle { label: "Reduce motion"; checked <=> root.reduce-motion; } }
+                        }
+                    }
+                    if root.section == 3: VerticalLayout {
+                        spacing: 12px * root.s;
+                        SettingCard {
+                            s: root.s;
+                            icon: Icons.info;
+                            title: "Vesper " + root.launcher-version;
+                            description: "Private build for Toprak. Native Rust + Slint.";
+                        }
+                        SettingCard {
+                            s: root.s;
+                            icon: Icons.package;
+                            title: "Open-source parts";
+                            description: "Fonts: Poppins and Inter (SIL OFL 1.1). Icons: Lucide (ISC). UI: Slint.";
+                        }
+                    }
+                }
+                content-height: max(self.height, content.preferred-height);
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Account
+
+export component AccountPage inherits Rectangle {
+    in property <float> s: 1;
+    in property <length> margin: 56px;
+    in property <length> top: 72px;
+    in property <string> account-name;
+    in property <string> account-initial;
+    in property <bool> account-ok;
+    in property <bool> loading;
+    in property <string> status-text;
+    in property <string> login-left;
+    in property <float> login-fraction;
+    in property <image> frost;
+    in property <length> frost-width;
+    in property <length> frost-height;
+    callback refresh();
+    callback refresh-now();
+
+    header := PageHeader {
+        x: root.margin;
+        y: root.top + 20px * root.s;
+        width: root.width - root.margin * 2;
+        s: root.s;
+        title: @tr("Account");
+        subtitle: @tr("Vesper plays with the Minecraft account you use in the Modrinth App. No extra Microsoft sign-in.");
+    }
+
+    property <length> gap: 20px * root.s;
+    property <length> panel-w: (root.width - root.margin * 2 - root.gap) * 0.58;
+    property <length> panel-y: header.y + header.preferred-height + 28px * root.s;
+
+    Glass {
+        x: root.margin;
+        y: root.panel-y;
+        width: root.panel-w;
+        height: max(inner.preferred-height, steps.preferred-height);
+        radius: Tokens.radius-xl * root.s;
+        frost: root.frost;
+        frost-width: root.frost-width;
+        frost-height: root.frost-height;
+
+        inner := VerticalLayout {
+            padding: 28px * root.s;
+            spacing: 22px * root.s;
+            HorizontalLayout {
+                spacing: 18px * root.s;
+                if root.loading: Skeleton { width: 72px * root.s; height: 72px * root.s; border-radius: 20px * root.s; }
+                if !root.loading: Avatar { size: 72px * root.s; initial: root.account-initial; ok: root.account-ok; }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 4px * root.s;
+                    if root.loading: Skeleton { width: 160px * root.s; height: 24px * root.s; }
+                    if !root.loading: Text {
+                        text: root.account-name;
+                        font-family: Tokens.font-family-display;
+                        font-weight: Tokens.font-weight-bold;
+                        font-size: 26px * root.s;
+                        color: Tokens.color-text;
+                    }
+                    Text {
+                        text: @tr("Minecraft: Java Edition");
+                        font-size: 13px * root.s;
+                        color: Tokens.color-text-secondary;
+                    }
+                }
+                Rectangle { }
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        height: 30px * root.s;
+                        width: srow.preferred-width;
+                        border-radius: self.height / 2;
+                        background: (root.account-ok ? Tokens.color-success : Tokens.color-warning).transparentize(0.86);
+                        srow := HorizontalLayout {
+                            padding-left: 12px * root.s;
+                            padding-right: 14px * root.s;
+                            spacing: 8px * root.s;
+                            VerticalLayout {
+                                alignment: center;
+                                Icon {
+                                    icon: root.account-ok ? Icons.circle-check : Icons.triangle-alert;
+                                    size: 15px * root.s;
+                                    color: root.account-ok ? Tokens.color-success : Tokens.color-warning;
+                                }
+                            }
+                            Text {
+                                text: root.loading ? @tr("Checking") : root.account-ok ? @tr("Signed in") : @tr("Needs attention");
+                                vertical-alignment: center;
+                                font-weight: Tokens.font-weight-semibold;
+                                font-size: 12px * root.s;
+                                color: root.account-ok ? Tokens.color-success : Tokens.color-warning;
+                            }
+                        }
+                    }
+                }
+            }
+            Rectangle {
+                border-radius: Tokens.radius-lg;
+                background: Tokens.color-surface-raised.transparentize(0.25);
+                border-width: 1px;
+                border-color: Tokens.color-stroke;
+                VerticalLayout {
+                    padding: 18px * root.s;
+                    spacing: 10px * root.s;
+                    HorizontalLayout {
+                        Text { text: @tr("Login"); font-weight: Tokens.font-weight-semibold; font-size: 14px * root.s; color: Tokens.color-text; }
+                        Rectangle { }
+                        Text {
+                            text: root.account-ok ? @tr("valid for {}", root.login-left) : @tr("expired");
+                            font-size: 13px * root.s;
+                            color: root.account-ok ? Tokens.color-text-muted : Tokens.color-warning;
+                        }
+                    }
+                    Rectangle {
+                        height: 6px * root.s;
+                        border-radius: self.height / 2;
+                        background: Tokens.color-surface-active;
+                        Rectangle {
+                            x: 0;
+                            width: parent.width * (root.account-ok ? root.login-fraction : 0);
+                            border-radius: parent.border-radius;
+                            background: Theme.accent;
+                            animate width { duration: Tokens.duration-slow; easing: Tokens.easing-decelerate; }
+                        }
+                    }
+                    Text {
+                        text: root.status-text;
+                        font-size: 13px * root.s;
+                        color: Tokens.color-text-secondary;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 12px * root.s;
+                VerticalLayout {
+                    alignment: center;
+                    Icon { icon: Icons.info; size: 16px * root.s; color: Tokens.color-text-secondary; }
+                }
+                Text {
+                    text: @tr("Read-only: Vesper never changes or uploads the Modrinth App's account. When the login runs out, Vesper opens the Modrinth App minimised for a few seconds so it renews it. Tokens stay on this computer.");
+                    font-size: 13px * root.s;
+                    color: Tokens.color-text-secondary;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    SecondaryButton {
+                        button-height: 40px * root.s;
+                        font-size: 13px * root.s;
+                        icon: Icons.refresh-cw;
+                        label: @tr("Refresh now");
+                        clicked => { root.refresh-now(); }
+                    }
+                }
+            }
+        }
+    }
+
+    Glass {
+        x: root.margin + root.panel-w + root.gap;
+        y: root.panel-y;
+        width: root.width - root.margin * 2 - root.panel-w - root.gap;
+        height: max(inner.preferred-height, steps.preferred-height);
+        radius: Tokens.radius-xl * root.s;
+        frost: root.frost;
+        frost-width: root.frost-width;
+        frost-height: root.frost-height;
+        steps := VerticalLayout {
+            padding: 28px * root.s;
+            spacing: 18px * root.s;
+            Text {
+                text: @tr("How sign-in works");
+                font-family: Tokens.font-family-display;
+                font-weight: Tokens.font-weight-semibold;
+                font-size: 17px * root.s;
+                color: Tokens.color-text;
+            }
+            for step[i] in [
+                { t: @tr("Sign in once in the Modrinth App"), b: @tr("Use the account you already play with. Nothing new to set up.") },
+                { t: @tr("Vesper reads that login"), b: @tr("Read-only, straight from the Modrinth App on this computer.") },
+                { t: @tr("Vesper keeps it fresh"), b: @tr("Logins last a day. When one runs out, Vesper briefly starts the Modrinth App minimised so it renews the login.") },
+            ]: HorizontalLayout {
+                spacing: 14px * root.s;
+                VerticalLayout {
+                    alignment: start;
+                    Rectangle {
+                        width: 28px * root.s;
+                        height: self.width;
+                        border-radius: self.width / 2;
+                        background: Theme.accent;
+                        Text {
+                            text: i + 1;
+                            font-weight: Tokens.font-weight-semibold;
+                            font-size: 13px * root.s;
+                            color: Tokens.color-on-accent;
+                        }
+                    }
+                }
+                VerticalLayout {
+                    spacing: 3px * root.s;
+                    horizontal-stretch: 1;
+                    Text { text: step.t; font-weight: Tokens.font-weight-semibold; font-size: 14px * root.s; color: Tokens.color-text; wrap: word-wrap; }
+                    Text { text: step.b; font-size: 13px * root.s; color: Tokens.color-text-muted; wrap: word-wrap; }
+                }
+            }
+        }
+    }
+}

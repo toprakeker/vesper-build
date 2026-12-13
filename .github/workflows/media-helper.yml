@@ -1,0 +1,71 @@
+name: media-helper
+
+# vesper-media: the client's small now-playing helper (Windows SMTC over JSON lines on stdio).
+# Tests the protocol on Linux + Windows, builds the Windows x64 exe and checks it answers "none" on a runner
+# that has no media session. The exe artifact is copied into client/src/main/resources by hand.
+
+on:
+  push:
+    branches: [main, master]
+    paths: ['native/vesper-media/**', '.github/workflows/media-helper.yml']
+  pull_request:
+    paths: ['native/vesper-media/**', '.github/workflows/media-helper.yml']
+  workflow_dispatch:
+
+defaults:
+  run:
+    shell: bash
+    working-directory: native/vesper-media
+
+jobs:
+  helper:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-x64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+          - name: linux-x64 (protocol only)
+            os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native/vesper-media
+
+      - name: Unit + stdio tests
+        run: cargo test --target ${{ matrix.target }} --no-fail-fast
+
+      - name: Build release
+        run: cargo build --release --target ${{ matrix.target }}
+
+      - name: No media session on the runner -> clean "none"
+        if: runner.os == 'Windows'
+        run: |
+          exe=target/${{ matrix.target }}/release/vesper-media.exe
+          ls -la "$exe"
+          out=$(printf 'poll\nart\nnext\nquit\n' | timeout 30 "$exe")
+          echo "$out"
+          echo "$out" | sed -n 1p | grep -q '"type":"hello"'
+          echo "$out" | sed -n 2p | grep -q '"type":"state","status":"none"'
+          echo "$out" | sed -n 3p | grep -q '"type":"art","art_id":null'
+          echo "$out" | sed -n 4p | grep -q '"type":"ack","cmd":"next","ok":false'
+          test "$(echo "$out" | wc -l)" -eq 4
+          sha256sum "$exe" | tee "$exe.sha256"
+
+      - name: Upload exe
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: vesper-media-windows-x64
+          if-no-files-found: error
+          path: |
+            native/vesper-media/target/${{ matrix.target }}/release/vesper-media.exe
+            native/vesper-media/target/${{ matrix.target }}/release/vesper-media.exe.sha256

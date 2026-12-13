@@ -1,0 +1,38 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/auth", "crates/mods", "crates/import", "crates/tokens", "crates/ui"]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.89"
+license = "LicenseRef-Private"
+publish = false
+
+[workspace.dependencies]
+vesper-core = { path = "crates/core" }
+vesper-auth = { path = "crates/auth" }
+vesper-mods = { path = "crates/mods" }
+vesper-import = { path = "crates/import" }
+vesper-tokens = { path = "crates/tokens" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+thiserror = "2"
+directories = "6"
+base64 = "0.22"
+zeroize = "1"
+tempfile = "3"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true
+panic = "abort"
+
+# Keep debug builds light on the build box.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 1

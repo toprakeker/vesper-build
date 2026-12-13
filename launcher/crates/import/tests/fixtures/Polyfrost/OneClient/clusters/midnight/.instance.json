@@ -1,0 +1,12 @@
+{
+  "name": "midnight",
+  "mc_version": "1.21.11",
+  "mc_loader": "Fabric",
+  "mc_loader_version": "0.20.1",
+  "kind": "one_client",
+  "user_created": true,
+  "description": null,
+  "tags": [],
+  "cover_path": null,
+  "takes_bundles": false
+}

@@ -1,0 +1,8 @@
+launcher/target/
+/screenshots/
+*.db
+*.db-wal
+*.db-shm
+.DS_Store
+__pycache__/
+native/vesper-media/target/

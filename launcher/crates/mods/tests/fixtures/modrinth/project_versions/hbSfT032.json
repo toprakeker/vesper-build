@@ -1,0 +1,186 @@
+[
+ {
+  "id": "cE6u7Q9o",
+  "project_id": "hbSfT032",
+  "name": "1.4.42",
+  "version_number": "v1.4.42",
+  "version_type": "release",
+  "game_versions": [
+   "1.21.11"
+  ],
+  "loaders": [
+   "fabric"
+  ],
+  "date_published": "2026-12-11T04:35:36.555193Z",
+  "dependencies": [
+   {
+    "version_id": null,
+    "project_id": "AibBIVmj",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "Ha28R6CL",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "P7dR8mSH",
+    "file_name": null,
+    "dependency_type": "required"
+   }
+  ],
+  "files": [
+   {
+    "hashes": {
+     "sha1": "668c94dfbe787c1dcf552aa0998b208dec2e980d",
+     "sha512": "3979089b94ab5a712198b92e47cc7a9cd1f240d20061a3fbc21d98dd84e9c787051ed246d746361593fcc6fe2e35dda8a08f21b5eb603de42b46e9849a905317"
+    },
+    "url": "https://cdn.modrinth.com/data/hbSfT032/versions/cE6u7Q9o/polydium-1.4.42%2B1.21.11.jar",
+    "filename": "polydium-1.4.42+1.21.11.jar",
+    "primary": true,
+    "size": 26073658
+   }
+  ]
+ },
+ {
+  "id": "yRQJoj4g",
+  "project_id": "hbSfT032",
+  "name": "1.4.41",
+  "version_number": "v1.4.41",
+  "version_type": "release",
+  "game_versions": [
+   "1.21.11"
+  ],
+  "loaders": [
+   "fabric"
+  ],
+  "date_published": "2026-12-11T02:59:15.840136Z",
+  "dependencies": [
+   {
+    "version_id": null,
+    "project_id": "Ha28R6CL",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "P7dR8mSH",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "AibBIVmj",
+    "file_name": null,
+    "dependency_type": "required"
+   }
+  ],
+  "files": [
+   {
+    "hashes": {
+     "sha512": "a95aa48c70aa77e01080ba203a568ad9925b469703b9fe57681ac2567189d28878e9cf1ea9c1efc955f634edfdd4fae2009557a7b007d2b78570b78c83fd7801",
+     "sha1": "b3fbc10d435b4a81eed025c78ebd59f99264f0f7"
+    },
+    "url": "https://cdn.modrinth.com/data/hbSfT032/versions/yRQJoj4g/polydium-1.4.41%2B1.21.11.jar",
+    "filename": "polydium-1.4.41+1.21.11.jar",
+    "primary": true,
+    "size": 26073226
+   }
+  ]
+ },
+ {
+  "id": "kudx9vi3",
+  "project_id": "hbSfT032",
+  "name": "1.4.39",
+  "version_number": "v1.4.39",
+  "version_type": "release",
+  "game_versions": [
+   "1.21.11"
+  ],
+  "loaders": [
+   "fabric"
+  ],
+  "date_published": "2026-12-08T12:30:16.379519Z",
+  "dependencies": [
+   {
+    "version_id": null,
+    "project_id": "Ha28R6CL",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "P7dR8mSH",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "AibBIVmj",
+    "file_name": null,
+    "dependency_type": "required"
+   }
+  ],
+  "files": [
+   {
+    "hashes": {
+     "sha1": "c05092ab865d183fae35bf5e150399f2ae4be60a",
+     "sha512": "3046fd6f207ae84f259fc296010400db6c52ec75be2ce8d09601a06aed72c62341ad06e21c4f0ce1a021701a4dde35604166b5a8875d55deac93996491f30316"
+    },
+    "url": "https://cdn.modrinth.com/data/hbSfT032/versions/kudx9vi3/polydium-1.4.39%2B1.21.11.jar",
+    "filename": "polydium-1.4.39+1.21.11.jar",
+    "primary": true,
+    "size": 26071665
+   }
+  ]
+ },
+ {
+  "id": "niCQtTA2",
+  "project_id": "hbSfT032",
+  "name": "1.4.38",
+  "version_number": "v1.4.38",
+  "version_type": "release",
+  "game_versions": [
+   "1.21.11"
+  ],
+  "loaders": [
+   "fabric"
+  ],
+  "date_published": "2026-12-08T11:38:44.959787Z",
+  "dependencies": [
+   {
+    "version_id": null,
+    "project_id": "AibBIVmj",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "Ha28R6CL",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "P7dR8mSH",
+    "file_name": null,
+    "dependency_type": "required"
+   }
+  ],
+  "files": [
+   {
+    "hashes": {
+     "sha1": "bb36434abf23fbc495f2761e1be8d1b0de2cb2f0",
+     "sha512": "bf68b58ff3db1fff88effb3b06a40070e7bdef76ead52116bc7326e6f664533782c97efc0b05b997dae4631d11c28b81f94b4c7f6e0ae4333b05ce28acec9089"
+    },
+    "url": "https://cdn.modrinth.com/data/hbSfT032/versions/niCQtTA2/polydium-1.4.38%2B1.21.11.jar",
+    "filename": "polydium-1.4.38+1.21.11.jar",
+    "primary": true,
+    "size": 26071672
+   }
+  ]
+ }
+]

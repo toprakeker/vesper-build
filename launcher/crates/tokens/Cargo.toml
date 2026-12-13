@@ -1,0 +1,11 @@
+[package]
+name = "vesper-tokens"
+description = "Design tokens (design/tokens.json) -> Slint global + Kotlin object"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true

@@ -1,0 +1,3 @@
+version:4671
+fov:0.25
+key_key.drop:key.keyboard.g

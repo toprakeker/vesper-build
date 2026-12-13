@@ -1,0 +1,10 @@
+{
+    "components": [
+        {
+            "uid": "net.minecraft",
+            "version": "1.21.4",
+            "important": true
+        }
+    ],
+    "formatVersion": 1
+}

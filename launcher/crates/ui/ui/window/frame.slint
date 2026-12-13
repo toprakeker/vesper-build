@@ -1,0 +1,150 @@
+// Vesper window frame: the top bar doubles as the title bar (OneClient-style, no native decorations).
+//
+// - `TitleBarArea` goes under the top bar's content: dragging its empty parts moves the window (Slint's
+//   `WindowMoveArea` hands the drag to the OS, so Aero Snap, Win+arrows and macOS tiling keep working)
+//   and a double-click maximises or restores.
+// - `WindowControls` are the minimise / maximise / close buttons that sit in the top bar's right cluster,
+//   in the same monoline style and size as the bell and gear. Close turns red on hover.
+// - `FrameKind` picks what the platform gets: custom controls (Windows, Linux) or the native macOS
+//   traffic lights over a transparent title bar (room is left for them on the left).
+//
+// On Windows the maximise button also reports its geometry so the window procedure can answer
+// WM_NCHITTEST with HTMAXBUTTON: that is what makes Windows 11 show the snap-layouts flyout on hover. The
+// OS then owns the mouse over that button, so its hover/pressed state comes back as `native-max-hover`
+// and `native-max-pressed` (see `src/window_frame.rs`).
+
+import { Tokens } from "tokens.slint";
+import { Icon } from "../widgets.slint";
+
+export global FrameKind {
+    // Native frame, nothing drawn by us (fallback).
+    out property <int> native: 0;
+    // Frameless window with our own controls (Windows, Linux).
+    out property <int> custom: 1;
+    // macOS: native traffic lights over a transparent, full-size-content title bar.
+    out property <int> macos: 2;
+}
+
+// Line glyphs on a 24x24 grid. Minimise/close are plain strokes; maximise/restore are Lucide's
+// maximize-2 / minimize-2 (ISC, see icons/LICENSE-lucide.txt), the diagonal-arrow pair OneClient uses.
+export global CaptionGlyphs {
+    out property <string> minimize: "M5 12h14";
+    out property <string> maximize: "M15 3h6v6 M9 21H3v-6 M21 3l-7 7 M3 21l7-7";
+    out property <string> restore: "M4 14h6v6 M20 10h-6V4 M14 10l7-7 M3 21l7-7";
+    out property <string> close: "M18 6 6 18 M6 6l12 12";
+}
+
+export component CaptionButton inherits Rectangle {
+    // 0 minimise, 1 maximise/restore, 2 close.
+    in property <int> kind;
+    in property <length> size: 40px;
+    in property <bool> maximized: false;
+    in property <bool> active: true;
+    // Hover/pressed driven by the OS (Windows maximise button, see header) or by screenshots.
+    in property <bool> force-hover: false;
+    in property <bool> force-pressed: false;
+    callback clicked();
+
+    property <bool> hovered: touch.has-hover || root.force-hover;
+    property <bool> pressed: touch.pressed || root.force-pressed;
+    property <bool> is-close: root.kind == 2;
+
+    width: root.size;
+    height: root.size;
+    border-radius: Tokens.radius-md;
+    background: root.is-close
+        ? (root.pressed ? Tokens.color-danger.darker(0.2) : root.hovered ? Tokens.color-danger : Tokens.color-danger.transparentize(1))
+        : (root.pressed ? Tokens.color-surface-active : root.hovered ? Tokens.color-glass-fill : Tokens.color-glass-fill.transparentize(1));
+    animate background { duration: Tokens.duration-fast; easing: Tokens.easing-standard; }
+    accessible-role: button;
+    accessible-label: root.kind == 0 ? "Minimise" : root.kind == 2 ? "Close" : root.maximized ? "Restore" : "Maximise";
+    accessible-action-default => { root.clicked(); }
+
+    Icon {
+        icon: root.kind == 0 ? CaptionGlyphs.minimize
+            : root.kind == 2 ? CaptionGlyphs.close
+            : root.maximized ? CaptionGlyphs.restore : CaptionGlyphs.maximize;
+        // The arrow pair fills its grid more than a dash or an x: draw it a little smaller.
+        size: root.size * (root.kind == 1 ? 0.42 : 0.5);
+        color: root.is-close && root.hovered ? Tokens.color-on-accent
+            : root.hovered ? Tokens.color-text
+            : root.active ? Tokens.color-text-muted : Tokens.color-text-secondary;
+        animate color { duration: Tokens.duration-fast; }
+    }
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+export component WindowControls inherits HorizontalLayout {
+    in property <length> button-size: 40px;
+    in property <bool> maximized: false;
+    in property <bool> active: true;
+    // Windows: OS-reported state of the maximise button (see header).
+    in property <bool> native-max-hover: false;
+    in property <bool> native-max-pressed: false;
+    // Screenshots: -1 none, 0/1/2 shows that button hovered.
+    in property <int> preview-hover: -1;
+    // Window-relative geometry of the maximise button, for the WM_NCHITTEST answer on Windows.
+    out property <length> max-x: maxb.absolute-position.x;
+    out property <length> max-y: maxb.absolute-position.y;
+    out property <length> max-size: maxb.width;
+
+    callback minimize();
+    callback toggle-maximize();
+    callback close();
+
+    spacing: 6px;
+    alignment: center;
+
+    VerticalLayout {
+        alignment: center;
+        CaptionButton {
+            kind: 0;
+            size: root.button-size;
+            active: root.active;
+            force-hover: root.preview-hover == 0;
+            clicked => { root.minimize(); }
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        maxb := CaptionButton {
+            kind: 1;
+            size: root.button-size;
+            maximized: root.maximized;
+            active: root.active;
+            force-hover: root.native-max-hover || root.preview-hover == 1;
+            force-pressed: root.native-max-pressed;
+            clicked => { root.toggle-maximize(); }
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        CaptionButton {
+            kind: 2;
+            size: root.button-size;
+            active: root.active;
+            force-hover: root.preview-hover == 2;
+            clicked => { root.close(); }
+        }
+    }
+}
+
+// The draggable title bar. Place it under the top bar's controls (declare it before them) so the controls
+// still get their clicks; the empty parts move the window, a double-click toggles maximise.
+export component TitleBarArea inherits WindowMoveArea {
+    callback toggle-maximize();
+    TouchArea {
+        double-clicked => { root.toggle-maximize(); }
+    }
+}
+
+// 1 px rim around a frameless window where the OS draws none (Linux). Windows 11 and macOS draw their own
+// border, rounded corners and shadow.
+export component WindowRim inherits Rectangle {
+    in property <bool> show: true;
+    border-width: root.show ? 1px : 0px;
+    border-color: Tokens.color-glass-rim;
+    background: transparent;
+}

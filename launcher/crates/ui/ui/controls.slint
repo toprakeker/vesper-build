@@ -1,0 +1,495 @@
+// Form controls and building blocks added in phase 2: text fields, segmented choices, selects,
+// checkboxes, progress bars, icon tiles, modals, list rows. Same tokens as widgets.slint; the accent
+// comes from `Theme` so it follows the colour picked in Settings.
+
+import { Tokens } from "tokens.slint";
+import { Theme } from "state.slint";
+import { Icons, Icon, Glass } from "widgets.slint";
+
+// Single-line text input with a placeholder and focus ring.
+export component TextField inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    in property <string> icon;
+    in property <float> s: 1;
+    in property <bool> mono: false;
+    in property <bool> enabled: true;
+    callback edited(string);
+    callback accepted(string);
+    height: 40px * root.s;
+    border-radius: Tokens.radius-md;
+    background: Tokens.color-bg-deep.transparentize(0.35);
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.accent : touch.has-hover ? Tokens.color-glass-rim-strong : Tokens.color-stroke-strong;
+    animate border-color { duration: Tokens.duration-fast; }
+    accessible-role: text-input;
+    accessible-placeholder-text: root.placeholder;
+    accessible-value: root.text;
+    touch := TouchArea { mouse-cursor: MouseCursor.text; clicked => { input.focus(); } }
+    HorizontalLayout {
+        padding-left: 12px * root.s;
+        padding-right: 12px * root.s;
+        spacing: 8px * root.s;
+        if root.icon != "": VerticalLayout { alignment: center; Icon { icon: root.icon; size: 16px * root.s; color: Tokens.color-text-secondary; } }
+        Rectangle {
+            clip: true;
+            if input.text == "": Text {
+                x: 0;
+                text: root.placeholder;
+                font-size: 13px * root.s;
+                color: Tokens.color-text-faint;
+                vertical-alignment: center;
+                height: parent.height;
+                overflow: elide;
+                width: parent.width;
+            }
+            input := TextInput {
+                accessible-role: none;
+                text <=> root.text;
+                enabled: root.enabled;
+                font-size: 13px * root.s;
+                font-family: root.mono ? "monospace" : Tokens.font-family-ui;
+                color: root.enabled ? Tokens.color-text : Tokens.color-text-muted;
+                vertical-alignment: center;
+                selection-background-color: Theme.accent-soft;
+                single-line: true;
+                edited => { root.edited(self.text); }
+                accepted => { root.accepted(self.text); }
+            }
+        }
+    }
+}
+
+// Multi-line text area (env vars, hooks).
+export component TextArea inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    in property <float> s: 1;
+    callback edited(string);
+    min-height: 132px * root.s;
+    border-radius: Tokens.radius-md;
+    background: Tokens.color-bg-deep.transparentize(0.35);
+    border-width: 1px;
+    border-color: area.has-focus ? Theme.accent : Tokens.color-stroke-strong;
+    TouchArea { mouse-cursor: MouseCursor.text; clicked => { area.focus(); } }
+    Rectangle {
+        x: 12px * root.s;
+        y: 10px * root.s;
+        width: parent.width - 24px * root.s;
+        height: parent.height - 20px * root.s;
+        clip: true;
+        if area.text == "": Text {
+            x: 0; y: 0;
+            text: root.placeholder;
+            font-size: 13px * root.s;
+            color: Tokens.color-text-faint;
+            wrap: word-wrap;
+            width: parent.width;
+        }
+        area := TextInput {
+            x: 0; y: 0;
+            width: parent.width;
+            text <=> root.text;
+            font-size: 13px * root.s;
+            font-family: "monospace";
+            color: Tokens.color-text;
+            single-line: false;
+            wrap: word-wrap;
+            selection-background-color: Theme.accent-soft;
+            edited => { root.edited(self.text); }
+        }
+    }
+}
+
+// Pill row of choices (2-4 options).
+export component Segmented inherits Rectangle {
+    in property <[string]> options;
+    in-out property <int> selected;
+    in property <float> s: 1;
+    callback changed(int);
+    property <length> item-w: max(84px * root.s, (root.width - 8px) / max(1, root.options.length));
+    height: 38px * root.s;
+    min-width: root.options.length * 84px * root.s + 8px;
+    border-radius: self.height / 2;
+    background: Tokens.color-bg-deep.transparentize(0.35);
+    border-width: 1px;
+    border-color: Tokens.color-stroke-strong;
+    Rectangle {
+        x: 4px + root.selected * root.item-w;
+        y: 4px;
+        width: root.item-w;
+        height: parent.height - 8px;
+        border-radius: self.height / 2;
+        background: Theme.accent;
+        animate x { duration: Tokens.spring-hover-duration * Theme.motion; easing: Tokens.spring-hover-easing; }
+    }
+    for o[i] in root.options: Rectangle {
+        x: 4px + i * root.item-w;
+        y: 4px;
+        width: root.item-w;
+        height: parent.height - 8px;
+        accessible-role: tab;
+        accessible-label: o;
+        accessible-item-selected: i == root.selected;
+        Text {
+            text: o;
+            font-size: 13px * root.s;
+            font-weight: Tokens.font-weight-medium;
+            color: i == root.selected ? Tokens.color-on-accent : t.has-hover ? Tokens.color-text : Tokens.color-text-muted;
+            overflow: elide;
+        }
+        t := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                root.selected = i;
+                root.changed(i);
+            }
+        }
+    }
+}
+
+// Drop-down list of strings. The list opens in place over the following content.
+export component Select inherits Rectangle {
+    in property <[string]> options;
+    in-out property <int> selected;
+    in property <string> placeholder;
+    in property <float> s: 1;
+    in property <length> list-height: 240px;
+    callback changed(int);
+    property <bool> open;
+    height: 40px * root.s;
+    border-radius: Tokens.radius-md;
+    background: touch.has-hover || root.open ? Tokens.color-glass-fill-hover : Tokens.color-bg-deep.transparentize(0.35);
+    border-width: 1px;
+    border-color: root.open ? Theme.accent : Tokens.color-stroke-strong;
+    accessible-role: combobox;
+    accessible-value: root.selected >= 0 && root.selected < root.options.length ? root.options[root.selected] : root.placeholder;
+    HorizontalLayout {
+        padding-left: 12px * root.s;
+        padding-right: 10px * root.s;
+        spacing: 8px;
+        Text {
+            text: root.selected >= 0 && root.selected < root.options.length ? root.options[root.selected] : root.placeholder;
+            font-size: 13px * root.s;
+            color: Tokens.color-text;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        VerticalLayout { alignment: center; Icon { icon: Icons.chevron-down; size: 16px * root.s; color: Tokens.color-text-muted; } }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { popup.show(); } }
+    popup := PopupWindow {
+        x: 0;
+        y: root.height + 4px;
+        width: root.width;
+        height: min(root.list-height * root.s, root.options.length * 34px * root.s + 12px);
+        Rectangle {
+            border-radius: Tokens.radius-md;
+            background: Tokens.color-surface-raised;
+            border-width: 1px;
+            border-color: Tokens.color-glass-rim-strong;
+            drop-shadow-blur: 24px;
+            drop-shadow-color: #00000080;
+            Flickable {
+                x: 6px; y: 6px;
+                width: parent.width - 12px;
+                height: parent.height - 12px;
+                content-height: root.options.length * 34px * root.s;
+                for o[i] in root.options: Rectangle {
+                    y: i * 34px * root.s;
+                    height: 34px * root.s;
+                    border-radius: Tokens.radius-sm;
+                    background: i == root.selected ? Theme.accent-soft : it.has-hover ? Tokens.color-glass-fill-hover : transparent;
+                    Text {
+                        x: 10px;
+                        text: o;
+                        font-size: 13px * root.s;
+                        color: Tokens.color-text;
+                        vertical-alignment: center;
+                        height: parent.height;
+                    }
+                    it := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.selected = i;
+                            root.changed(i);
+                            popup.close();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component Checkbox inherits Rectangle {
+    in-out property <bool> checked;
+    in property <bool> enabled: true;
+    in property <string> label;
+    callback toggled(bool);
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: root.checked ? Theme.accent : Tokens.color-bg-deep.transparentize(0.3);
+    border-width: root.checked ? 0px : 1.5px;
+    border-color: Tokens.color-glass-rim-strong;
+    opacity: root.enabled ? 1 : 0.4;
+    animate background { duration: Tokens.duration-fast; }
+    accessible-role: checkbox;
+    accessible-checked: root.checked;
+    accessible-label: root.label;
+    accessible-action-default => { t.clicked(); }
+    if root.checked: Icon { icon: Icons.check; size: 15px; color: Tokens.color-on-accent; weight: 2.5px; }
+    t := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+}
+
+export component ProgressBar inherits Rectangle {
+    in property <float> value;
+    in property <bool> indeterminate: false;
+    height: 6px;
+    border-radius: self.height / 2;
+    background: Tokens.color-surface-active;
+    clip: true;
+    if !root.indeterminate: Rectangle {
+        x: 0;
+        width: parent.width * Math.clamp(root.value, 0, 1);
+        border-radius: parent.border-radius;
+        background: Theme.accent;
+        animate width { duration: Tokens.duration-base * Theme.motion; easing: Tokens.easing-decelerate; }
+    }
+    if root.indeterminate: Rectangle {
+        property <float> phase: Math.mod(animation-tick() / 1ms, 1400) / 1400;
+        width: parent.width * 0.35;
+        x: -self.width + (parent.width + self.width) * self.phase;
+        border-radius: parent.border-radius;
+        background: Theme.accent;
+    }
+}
+
+// Spinning ring for small waits.
+export component Spinner inherits Path {
+    in property <length> size: 18px;
+    in property <brush> color: Theme.accent;
+    width: root.size;
+    height: root.size;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    commands: Icons.loader-circle;
+    stroke: root.color;
+    stroke-width: 2.2px;
+    stroke-line-cap: round;
+    fill: transparent;
+    // Slint has no rotation for Path; pulse the opacity instead so it still reads as "working".
+    opacity: 0.45 + 0.55 * Math.abs(Math.sin(animation-tick() / 1ms * 0.004rad));
+}
+
+// Rounded icon from Modrinth, or a monogram tile when there is none.
+export component IconTile inherits Rectangle {
+    in property <image> icon;
+    in property <bool> has-icon;
+    in property <string> title;
+    in property <length> size: 44px;
+    in property <bool> dim: false;
+    width: root.size;
+    height: root.size;
+    border-radius: root.size * 0.24;
+    background: root.has-icon ? Tokens.color-surface-raised : Theme.accent-soft;
+    border-width: 1px;
+    border-color: Tokens.color-glass-rim;
+    clip: true;
+    opacity: root.dim ? 0.5 : 1;
+    if root.has-icon: Image {
+        width: parent.width;
+        height: parent.height;
+        source: root.icon;
+        image-fit: cover;
+    }
+    if !root.has-icon: Icon {
+        icon: Icons.package;
+        size: root.size * 0.5;
+        color: Theme.accent-hover;
+    }
+}
+
+// Small pill with an accent tint (update badges, "dependency", "Vesper").
+export component Badge inherits Rectangle {
+    in property <string> text;
+    in property <color> tint: Theme.accent;
+    in property <float> s: 1;
+    height: 20px * root.s;
+    width: label.preferred-width + 16px * root.s;
+    border-radius: self.height / 2;
+    background: root.tint.transparentize(0.82);
+    label := Text {
+        text: root.text;
+        font-size: 11px * root.s;
+        font-weight: Tokens.font-weight-semibold;
+        color: root.tint.brighter(0.3);
+    }
+}
+
+// Compact text button (row actions).
+export component GhostButton inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <float> s: 1;
+    in property <bool> danger: false;
+    in property <bool> enabled: true;
+    callback clicked();
+    height: 34px * root.s;
+    width: max(34px * root.s, row.preferred-width);
+    border-radius: Tokens.radius-md;
+    background: !root.enabled ? transparent : t.pressed ? Tokens.color-surface-active : t.has-hover ? (root.danger ? Tokens.color-danger.transparentize(0.82) : Tokens.color-glass-fill-hover) : transparent;
+    opacity: root.enabled ? 1 : 0.4;
+    animate background { duration: Tokens.duration-fast; }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    row := HorizontalLayout {
+        padding-left: root.label == "" ? 0px : 10px * root.s;
+        padding-right: root.label == "" ? 0px : 12px * root.s;
+        spacing: 7px * root.s;
+        alignment: center;
+        if root.icon != "": VerticalLayout {
+            alignment: center;
+            Icon { icon: root.icon; size: 16px * root.s; color: root.danger && t.has-hover ? Tokens.color-danger : t.has-hover ? Tokens.color-text : Tokens.color-text-muted; }
+        }
+        if root.label != "": Text {
+            text: root.label;
+            vertical-alignment: center;
+            font-size: 13px * root.s;
+            font-weight: Tokens.font-weight-medium;
+            color: root.danger && t.has-hover ? Tokens.color-danger : Tokens.color-text;
+        }
+    }
+    t := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// Solid accent button for dialog actions (smaller than the Play button).
+export component AccentButton inherits Rectangle {
+    in property <string> label;
+    in property <string> icon;
+    in property <float> s: 1;
+    in property <bool> enabled: true;
+    in property <bool> danger: false;
+    callback clicked();
+    property <color> base: root.danger ? Tokens.color-danger : Theme.accent;
+    height: 40px * root.s;
+    width: row.preferred-width;
+    border-radius: Tokens.radius-md;
+    background: !root.enabled ? Tokens.color-surface-hover : t.pressed ? root.base.darker(0.2) : t.has-hover ? root.base.brighter(0.12) : root.base;
+    drop-shadow-blur: root.enabled && t.has-hover ? 18px : 0px;
+    drop-shadow-color: root.base.transparentize(0.5);
+    animate background, drop-shadow-blur { duration: Tokens.duration-fast; }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { root.clicked(); }
+    row := HorizontalLayout {
+        padding-left: 18px * root.s;
+        padding-right: 18px * root.s;
+        spacing: 8px * root.s;
+        alignment: center;
+        if root.icon != "": VerticalLayout { alignment: center; Icon { icon: root.icon; size: 16px * root.s; color: Tokens.color-on-accent; } }
+        Text {
+            text: root.label;
+            vertical-alignment: center;
+            font-family: Tokens.font-family-display;
+            font-weight: Tokens.font-weight-semibold;
+            font-size: 14px * root.s;
+            color: root.enabled ? Tokens.color-on-accent : Tokens.color-text-secondary;
+        }
+    }
+    t := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// Dimmed full-window layer with a centred glass panel. Clicking the scrim calls `dismiss`.
+export component Modal inherits Rectangle {
+    in property <bool> open;
+    in property <length> panel-width: 560px;
+    in property <length> panel-height: 420px;
+    in property <image> frost;
+    in property <length> frost-width;
+    in property <length> frost-height;
+    in property <bool> dismissable: true;
+    // Space kept free at the top (the top bar doubles as the window's title bar).
+    in property <length> top-inset: 0px;
+    callback dismiss();
+    opacity: root.open ? 1 : 0;
+    visible: self.opacity > 0.01;
+    animate opacity { duration: Tokens.duration-base * Theme.motion; easing: Tokens.easing-standard; }
+    Rectangle { background: #06080cb8; }
+    TouchArea { clicked => { if (root.dismissable) { root.dismiss(); } } }
+    panel := Glass {
+        width: min(root.panel-width, root.width - 48px);
+        height: min(root.panel-height, root.height - root.top-inset - 24px);
+        x: (root.width - self.width) / 2;
+        y: root.top-inset + (root.height - root.top-inset - self.height) / 2 + (root.open ? 0px : 16px);
+        animate y { duration: Tokens.spring-gentle-duration * Theme.motion; easing: Tokens.spring-gentle-easing; }
+        fill: Tokens.color-glass-fill-strong;
+        frost: root.frost;
+        frost-width: root.frost-width;
+        frost-height: root.frost-height;
+        // Swallow clicks so they do not reach the scrim.
+        TouchArea { }
+        @children
+    }
+}
+
+// Section heading inside panels ("PERFORMANCE").
+export component Caps inherits Text {
+    in property <float> s: 1;
+    font-size: 11px * root.s;
+    font-weight: Tokens.font-weight-semibold;
+    letter-spacing: 11px * root.s * Tokens.font-tracking-caps;
+    color: Tokens.color-text-secondary;
+}
+
+// Labelled row used by the settings pages: title + help on the left, control on the right.
+export component FieldRow inherits Rectangle {
+    in property <string> title;
+    in property <string> help;
+    in property <string> icon;
+    in property <float> s: 1;
+    in property <length> control-width: 300px;
+    border-radius: Tokens.radius-lg;
+    background: Tokens.color-surface-raised.transparentize(0.25);
+    border-width: 1px;
+    border-color: Tokens.color-stroke;
+    min-height: 68px * root.s;
+    HorizontalLayout {
+        padding: 16px * root.s;
+        padding-left: 18px * root.s;
+        spacing: 16px * root.s;
+        if root.icon != "": VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 34px * root.s;
+                height: 34px * root.s;
+                border-radius: Tokens.radius-md;
+                background: Tokens.color-surface-hover;
+                Icon { icon: root.icon; size: 17px * root.s; color: Tokens.color-text-muted; }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Text { text: root.title; font-weight: Tokens.font-weight-semibold; font-size: 14px * root.s; color: Tokens.color-text; wrap: word-wrap; }
+            if root.help != "": Text { text: root.help; font-size: 12.5px * root.s; color: Tokens.color-text-secondary; wrap: word-wrap; }
+        }
+        VerticalLayout {
+            alignment: center;
+            width: root.control-width * root.s;
+            @children
+        }
+    }
+}

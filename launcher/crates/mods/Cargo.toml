@@ -1,0 +1,18 @@
+[package]
+name = "vesper-mods"
+description = "Modrinth content for Vesper instances: search, dependency resolution, install, updates, .mrpack"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+vesper-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

@@ -1,0 +1,119 @@
+plugins {
+    // PolyCompose/OneConfig are built with Loom 1.19.x, so match it (older Loom refuses newer-Loom mod jars)
+    id 'net.fabricmc.fabric-loom-remap' version '1.19.7'
+    id 'org.jetbrains.kotlin.jvm' version '2.5.0'
+    id 'org.jetbrains.kotlin.plugin.compose' version '2.5.0'
+}
+
+group = 'dev.toprak'
+version = project.mod_version
+base { archivesName = 'vesper-1.21.11' }
+
+loom {
+    // field access for the music widget (MusicManager/SoundEngine internals); not a mixin
+    accessWidenerPath = file('src/main/resources/vesper.accesswidener')
+}
+
+repositories {
+    maven { url = 'https://maven.fabricmc.net/' }
+    mavenCentral()
+    google()
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modCompileOnly "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+
+    // Provided at runtime by fabric-language-kotlin 1.14.4 (Kotlin 2.5.0, coroutines 1.11.0)
+    compileOnly "org.jetbrains.kotlin:kotlin-stdlib:${project.kotlin_version}"
+    compileOnly 'org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.11.0'
+
+    // PolyCompose (LGPL-3.0) and OneConfig are runtime mods in the instance; never bundled.
+    // The mod jars go through Loom (intermediary -> Mojang names); their nested pure-JVM libraries
+    // (Compose runtime/ui/foundation/animation, polycompose-core, OneConfig config-impl) are plain compileOnly.
+    modCompileOnly files(fileTree(dir: 'deps', include: ['polycompose-*.jar', 'OneConfig-*.jar']))
+    compileOnly files(fileTree(dir: 'deps/nested', include: '*.jar'))
+
+    // unit tests (account reader: pure JVM, no game needed)
+    testImplementation "org.jetbrains.kotlin:kotlin-stdlib:${project.kotlin_version}"
+    testImplementation "org.jetbrains.kotlin:kotlin-test-junit5:${project.kotlin_version}"
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.4'
+    // the Compose compiler plugin also runs on test sources and wants the runtime there
+    testCompileOnly files(fileTree(dir: 'deps/nested', include: ['runtime-desktop-*.jar', 'runtime-annotation-jvm-*.jar']))
+}
+
+test {
+    useJUnitPlatform()
+    testLogging { events 'passed', 'failed'; exceptionFormat 'full' }
+}
+
+// ---- design tokens: one JSON shared with the launcher (../design/tokens.json) -> generated Kotlin object ----
+// build-remote.sh copies the JSON next to this file as tokens.json, because only client/ is synced.
+def tokenFile = [file('tokens.json'), file('../design/tokens.json')].find { it.exists() }
+def tokenGenDir = file("$buildDir/generated/tokens/kotlin")
+def generateTokens = tasks.register('generateTokens') {
+    if (tokenFile == null) throw new GradleException('design/tokens.json not found (expected ../design/tokens.json or ./tokens.json)')
+    inputs.file(tokenFile)
+    outputs.dir(tokenGenDir)
+    doLast {
+        def json = new groovy.json.JsonSlurper().parse(tokenFile)
+        def camel = { String s -> s.replaceAll(/-([a-z0-9])/) { all, c -> c.toUpperCase() } }
+        def argb = { String hex ->
+            def h = hex.replace('#', '')
+            def v = h.length() == 8 ? h.substring(6, 8) + h.substring(0, 6) : 'FF' + h
+            return '0x' + v.toUpperCase()
+        }
+        def sb = new StringBuilder()
+        sb << "// GENERATED from design/tokens.json by :generateTokens. Do not edit.\n"
+        sb << "package dev.toprak.vesper.ui.gen\n\nimport androidx.compose.ui.graphics.Color\n\n"
+        sb << "object VesperDesign {\n    const val NAME = \"${json.name}\"\n    const val VERSION = ${json.version}\n"
+        sb << "    object Colors {\n"
+        json.color.each { k, v -> sb << "        val ${camel(k)} = Color(${argb(v)})\n" }
+        sb << "    }\n"
+        [radius: 'Radius', space: 'Space'].each { key, obj ->
+            sb << "    object $obj {\n"
+            json[key].each { k, v -> sb << "        const val ${camel(k)} = ${v}f\n" }
+            sb << "    }\n"
+        }
+        sb << "    object FontSize {\n"
+        json.font.size.each { k, v -> sb << "        const val ${camel(k)} = ${v}f\n" }
+        sb << "    }\n    object Tracking {\n"
+        json.font.tracking.each { k, v -> sb << "        const val ${camel(k)} = ${v}f\n" }
+        sb << "    }\n    object FontFamily {\n"
+        json.font.family.each { k, v -> sb << "        const val ${camel(k)} = \"${v}\"\n" }
+        sb << "    }\n    object Duration {\n"
+        json.motion.duration.each { k, v -> sb << "        const val ${camel(k)} = ${v}\n" }
+        sb << "    }\n    class Spring(val stiffness: Float, val dampingRatio: Float)\n    object Springs {\n"
+        json.motion.spring.each { k, v -> sb << "        val ${camel(k)} = Spring(${v.stiffness}f, ${v['damping-ratio']}f)\n" }
+        sb << "    }\n}\n"
+        def out = new File(tokenGenDir, 'dev/toprak/vesper/ui/gen/VesperDesign.kt')
+        out.parentFile.mkdirs()
+        out.text = sb.toString()
+    }
+}
+kotlin.sourceSets.main.kotlin.srcDir(generateTokens) // task outputs: dependency is implicit
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') { expand 'version': project.version }
+}
+
+kotlin {
+    jvmToolchain(21)
+    compilerOptions {
+        freeCompilerArgs.addAll(['-Xjvm-default=all', '-opt-in=androidx.compose.ui.ExperimentalComposeUiApi'])
+    }
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 21
+    it.options.encoding = 'UTF-8'
+}

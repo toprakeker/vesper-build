@@ -1,0 +1,565 @@
+// Vesper launcher shell: artwork backdrop, top bar, page transitions, toasts.
+// Style reference: Polyfrost OneClient (design/references/LAUNCHER-STYLE-NOTES.md). Our own implementation;
+// all colours, radii and motion come from the generated `Tokens` global (design/tokens.json).
+
+import { Tokens } from "tokens.slint";
+import "fonts/Inter-Regular.ttf";
+import "fonts/Inter-Medium.ttf";
+import "fonts/Inter-SemiBold.ttf";
+import "fonts/Poppins-Medium.ttf";
+import "fonts/Poppins-SemiBold.ttf";
+import "fonts/Poppins-Bold.ttf";
+import { Icons, Icon, SolidIcon, Glass, IconButton, NavLink, Avatar, Skeleton } from "widgets.slint";
+import { InstanceData, ModData, NewsData, ContentItem, BrowseItem, VersionOption, PresetData, PresetHeader, WorldData, ShotData, LogLine, RuntimeData, OptionalData, ImportLauncher, ImportSource, ImportRow } from "data.slint";
+import { HomePage } from "home.slint";
+import { FrameKind, WindowControls, TitleBarArea, WindowRim } from "window/frame.slint";
+import { AccountPage } from "pages.slint";
+import { Launcher, Theme } from "state.slint";
+import { InstancesView } from "instances.slint";
+import { ContentView } from "content.slint";
+import { SettingsView } from "settings.slint";
+import { BrowserModal, ReviewModal } from "browser.slint";
+import { OnboardingModal } from "onboarding.slint";
+import { ImportModal } from "import.slint";
+import { DialogLayer, TaskCard } from "dialogs.slint";
+
+export { InstanceData, ModData, NewsData, ContentItem, BrowseItem, VersionOption, PresetData, PresetHeader, WorldData, ShotData, LogLine, RuntimeData, OptionalData, ImportLauncher, ImportSource, ImportRow, Launcher, Theme }
+
+// A page slot: cross-fades and slides by its distance from the current page, on the critically
+// damped `page` spring (no overshoot). Pages to the right enter from the right and leave to it.
+component PageSlot inherits Rectangle {
+    in property <int> index;
+    in property <int> current;
+    in property <bool> reduce-motion;
+    property <bool> active: root.index == root.current;
+    opacity: root.active ? 1 : 0;
+    visible: self.opacity > 0.005;
+    x: root.reduce-motion || root.active ? 0px : (root.index > root.current ? 28px : -28px);
+    animate opacity { duration: Tokens.spring-page-duration * 0.7; easing: Tokens.easing-standard; }
+    animate x { duration: Tokens.spring-page-duration; easing: Tokens.spring-page-easing; }
+    @children
+}
+
+export component AppWindow inherits Window {
+    title: "Vesper";
+    icon: @image-url("../../../assets/icon/png/vesper-256.png");
+    // Window frame (window/frame.slint): set per OS by src/window_frame.rs.
+    in property <int> frame-kind: FrameKind.custom;
+    in property <bool> window-maximized: false;
+    in property <bool> window-active: true;
+    in property <bool> native-max-hover: false;
+    in property <bool> native-max-pressed: false;
+    in property <int> preview-caption-hover: -1;
+    // Our 1 px rim; off where the OS draws a border (Windows 11 DWM, macOS).
+    in property <bool> frame-rim: true;
+    out property <length> caption-max-x: controls.max-x;
+    out property <length> caption-max-y: controls.max-y;
+    out property <length> caption-max-size: controls.max-size;
+    callback minimize-window();
+    callback toggle-maximize-window();
+    callback close-window();
+    no-frame: root.frame-kind == FrameKind.custom;
+    resize-border-width: root.frame-kind == FrameKind.custom && !root.window-maximized ? 6px : 0px;
+    in property <length> initial-width: 1280px;
+    in property <length> initial-height: 800px;
+    preferred-width: root.initial-width;
+    preferred-height: root.initial-height;
+    min-width: 1040px;
+    min-height: 680px;
+    background: Tokens.color-bg;
+    default-font-family: Tokens.font-family-ui;
+    default-font-size: Tokens.font-size-body;
+
+    // Account
+    in property <string> account-name: "Not signed in";
+    in property <string> account-initial: "?";
+    in property <bool> account-ok: false;
+    in property <bool> loading: true;
+    in property <string> status-text: "Looking for your Modrinth App account";
+    in property <string> login-left: "";
+    in property <float> login-fraction: 0;
+    in property <bool> can-play: false;
+    // Launch
+    in property <bool> launching: false;
+    in property <float> launch-progress: 0;
+    // Data
+    in property <string> launcher-version: "0.1.0";
+    in property <string> java: "Automatic (Java 21)";
+    in property <string> instance-dir: "";
+    in-out property <int> memory-gb: 6;
+    in property <[ModData]> mods;
+    in property <int> mods-total;
+    in property <int> mods-enabled;
+    in property <bool> news-loading: false;
+    in property <[NewsData]> news: [
+        { tag: "Launcher", date: "Dec 12", title: @tr("Vesper plays on its own now"), body: @tr("Play installs Minecraft, Fabric and Java by itself and starts the game with your Modrinth App login.") },
+        { tag: "Mods", date: "Dec 12", title: @tr("Mods, packs and shaders from Modrinth"), body: @tr("Search, pick a version and install with every dependency checked. Updates in one click.") },
+        { tag: "Client", date: "Dec 12", title: @tr("Music widget and player hero"), body: @tr("The Vesper menu shows what is playing and your own skin in the centre.") },
+    ];
+    // Instances live in the Launcher global (filled from disk by Rust).
+    property <[InstanceData]> instances: Launcher.instances;
+    property <int> selected-instance: Launcher.selected;
+    // Navigation
+    in-out property <int> page: 0;
+    in-out property <int> settings-section: 0;
+    in-out property <bool> version-menu-open: false;
+    in-out property <bool> reduce-motion: false;
+    in-out property <string> mods-filter: "All";
+    // Toast
+    in property <bool> toast-visible: false;
+    in property <string> toast-title;
+    in property <string> toast-body;
+    in property <int> toast-kind: 0; // 0 success, 1 warning, 2 info
+    // Screenshot previews only.
+    in property <bool> preview-hover: false;
+    in property <bool> preview-press: false;
+
+    callback play();
+    callback open-folder();
+    callback refresh-account();
+    callback check-updates();
+    callback dismiss-toast();
+    callback mods-filter-changed(string, string);
+    callback toggle-mod(int, bool);
+
+    // Layout scale: 1.0 at 1280x800, up to 1.35 on a 1920x1080 window.
+    property <float> s: Math.clamp(Math.min(root.width / 1280px, root.height / 800px), 1.0, 1.35);
+    property <length> margin: 56px * root.s;
+    property <length> bar-h: 76px * root.s;
+
+    // ---- Backdrop: the selected instance's art. Sharp on Home, frosted on the other pages; switching
+    // instances cross-fades it. ----
+    property <image> frost: root.instances[root.selected-instance].backdrop;
+    for inst[i] in root.instances: Image {
+        width: root.width;
+        height: root.height;
+        source: inst.backdrop;
+        image-fit: cover;
+        opacity: i == root.selected-instance ? 1 : 0;
+        visible: self.opacity > 0.01;
+        animate opacity { duration: Tokens.duration-slow; easing: Tokens.easing-standard; }
+    }
+    for inst[i] in root.instances: Image {
+        width: root.width;
+        height: root.height;
+        source: inst.art;
+        image-fit: cover;
+        opacity: root.page == 0 && i == root.selected-instance ? 1 : 0;
+        visible: self.opacity > 0.01;
+        animate opacity { duration: Tokens.spring-page-duration; easing: Tokens.easing-standard; }
+    }
+    // Home: navy only where text sits (top bar, hero copy on the left, the instance strip).
+    Rectangle {
+        // Without an explicit y a sized child is centred vertically: pin it to the top.
+        y: 0;
+        height: root.bar-h * 2.2;
+        background: @linear-gradient(180deg, #0b0e13d1 0%, #0b0e1380 45%, #0b0e1300 100%);
+    }
+    Rectangle {
+        width: root.width * 0.66;
+        x: 0;
+        background: @linear-gradient(90deg, #0b0e13d1 0%, #0b0e138c 45%, #0b0e1300 100%);
+        opacity: root.page == 0 ? 1 : 0;
+        animate opacity { duration: Tokens.spring-page-duration; }
+    }
+    Rectangle {
+        // Starts high and ramps slowly so no horizon line shows through the scrim.
+        y: root.height * 0.28;
+        height: root.height * 0.72;
+        background: @linear-gradient(180deg, #10141b00 0%, #10141b33 25%, #10141b99 50%, #10141be0 72%, #10141bf7 100%);
+    }
+    // Other pages: the frosted art shows through the header band and fades into flat navy.
+    Rectangle {
+        background: @linear-gradient(180deg, #10141b99 0%, #10141bf0 38%, #10141b 60%);
+        opacity: root.page == 0 ? 0 : 1;
+        animate opacity { duration: Tokens.spring-page-duration; easing: Tokens.easing-standard; }
+    }
+
+    // ---- Pages ----
+    PageSlot {
+        index: 0;
+        current: root.page;
+        reduce-motion: root.reduce-motion;
+        HomePage {
+            s: root.s;
+            margin: root.margin;
+            top: root.bar-h;
+            instances: root.instances;
+            selected: Launcher.selected;
+            news: root.news;
+            news-loading: root.news-loading;
+            loading: root.loading;
+            can-play: root.can-play;
+            account-ok: root.account-ok;
+            status-text: root.status-text;
+            login-left: root.login-left;
+            launching: root.launching;
+            launch-progress: root.launch-progress;
+            force-hover: root.preview-hover;
+            force-press: root.preview-press;
+            version-menu-open <=> root.version-menu-open;
+            frost: root.frost;
+            frost-width: root.width;
+            frost-height: root.height;
+            play => { root.play(); }
+            open-instances => { root.page = 1; }
+            open-instance-settings => {
+                root.settings-section = 7;
+                root.page = 3;
+            }
+            open-news => { }
+            refresh-account => { root.refresh-account(); }
+        }
+    }
+    PageSlot {
+        index: 1;
+        current: root.page;
+        reduce-motion: root.reduce-motion;
+        InstancesView {
+            s: root.s;
+            margin: root.margin;
+            top: root.bar-h;
+            can-play: root.can-play;
+            launching: root.launching;
+            launch-progress: root.launch-progress;
+            frost: root.frost;
+            frost-width: root.width;
+            frost-height: root.height;
+            open-settings => {
+                root.settings-section = 7;
+                root.page = 3;
+            }
+            open-content => { root.page = 2; }
+        }
+    }
+    PageSlot {
+        index: 2;
+        current: root.page;
+        reduce-motion: root.reduce-motion;
+        ContentView {
+            s: root.s;
+            margin: root.margin;
+            top: root.bar-h;
+            instance-name: root.instances.length > 0 ? root.instances[root.selected-instance].name + " · " + root.instances[root.selected-instance].loader + " " + root.instances[root.selected-instance].version : "";
+        }
+    }
+    PageSlot {
+        index: 3;
+        current: root.page;
+        reduce-motion: root.reduce-motion;
+        SettingsView {
+            s: root.s;
+            margin: root.margin;
+            top: root.bar-h;
+            launcher-version: root.launcher-version;
+            instance-name: root.instances.length > 0 ? root.instances[root.selected-instance].name : "";
+            section <=> root.settings-section;
+            matches: Launcher.settings-matches;
+            query <=> Launcher.settings-query;
+            search(q) => { Launcher.settings-search(q); }
+            account-name: root.account-name;
+            account-initial: root.account-initial;
+            account-ok: root.account-ok;
+            status-text: root.status-text;
+            login-left: root.login-left;
+            login-fraction: root.login-fraction;
+            refresh-login => { Launcher.refresh-login(); }
+            frost: root.frost;
+            frost-width: root.width;
+            frost-height: root.height;
+        }
+    }
+    PageSlot {
+        index: 4;
+        current: root.page;
+        reduce-motion: root.reduce-motion;
+        AccountPage {
+            s: root.s;
+            margin: root.margin;
+            top: root.bar-h;
+            account-name: root.account-name;
+            account-initial: root.account-initial;
+            account-ok: root.account-ok;
+            loading: root.loading;
+            status-text: root.status-text;
+            login-left: root.login-left;
+            login-fraction: root.login-fraction;
+            frost: root.frost;
+            frost-width: root.width;
+            frost-height: root.height;
+            refresh => { root.refresh-account(); }
+            refresh-now => { Launcher.refresh-login(); }
+        }
+    }
+
+    // ---- Phase 2 overlays: task card, browser, install review, first-launch picker, dialogs.
+    // Drawn below the top bar: it is the window's title bar (drag + min/max/close) and must stay usable.
+    // Top right, under the title bar: clear of the Play row, the instance strip and the toasts.
+    TaskCard {
+        x: root.width - self.width - root.margin * 0.6;
+        y: root.bar-h + 6px * root.s;
+        s: root.s;
+        frost: root.frost;
+        frost-width: root.width;
+        frost-height: root.height;
+    }
+    BrowserModal {
+        s: root.s;
+        top-inset: root.bar-h;
+        instance-label: root.instances.length > 0 ? root.instances[root.selected-instance].loader + " " + root.instances[root.selected-instance].version : "";
+        frost: root.frost;
+        frost-width: root.width;
+        frost-height: root.height;
+    }
+    ReviewModal { s: root.s; top-inset: root.bar-h; frost: root.frost; frost-width: root.width; frost-height: root.height; }
+    OnboardingModal {
+        s: root.s;
+        top-inset: root.bar-h;
+        instance-name: root.instances.length > 0 ? root.instances[root.selected-instance].name : "";
+        frost: root.frost;
+        frost-width: root.width;
+        frost-height: root.height;
+    }
+    ImportModal { s: root.s; top-inset: root.bar-h; frost: root.frost; frost-width: root.width; frost-height: root.height; }
+    DialogLayer { s: root.s; top-inset: root.bar-h; frost: root.frost; frost-width: root.width; frost-height: root.height; }
+
+    // Keyboard shortcuts (active while no text field has focus).
+    keys := FocusScope {
+        width: 0px;
+        height: 0px;
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if (e.text == Key.Escape) {
+                if (Launcher.dialog != 0) { Launcher.dialog-cancel(); return accept; }
+                if (Launcher.import-open) { Launcher.import-cancel(); return accept; }
+                if (Launcher.review-open) { Launcher.review-cancel(); return accept; }
+                if (Launcher.browser-open) { Launcher.browser-open = false; return accept; }
+                return reject;
+            }
+            if (e.modifiers.control) {
+                if (e.text == Key.Return) { root.play(); return accept; }
+                if (e.text == "1") { root.page = 0; return accept; }
+                if (e.text == "2") { root.page = 1; return accept; }
+                if (e.text == "3") { root.page = 2; return accept; }
+                if (e.text == ",") { root.page = 3; return accept; }
+                if (e.text == "l" || e.text == "L") { Launcher.open-logs(); return accept; }
+                if (e.text == "k" || e.text == "K") { Launcher.open-browser(); return accept; }
+            }
+            reject
+        }
+    }
+
+    // ---- Top bar ----
+    // It is the title bar too: empty parts drag the window, double-click maximises.
+    if root.frame-kind != FrameKind.native: TitleBarArea {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.bar-h;
+        toggle-maximize => { root.toggle-maximize-window(); }
+    }
+    property <length> nav-item-w: 112px * root.s;
+    property <int> nav-index: root.page <= 2 ? root.page : -1;
+
+    HorizontalLayout {
+        // macOS: the traffic lights sit at the top left.
+        x: root.margin + (root.frame-kind == FrameKind.macos ? 44px : 0px);
+        y: 0;
+        width: self.preferred-width;
+        height: root.bar-h;
+        spacing: 12px * root.s;
+        alignment: start;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 26px * root.s;
+                height: 26px * root.s;
+                // Our evening-star mark with a soft blue halo.
+                Rectangle {
+                    width: 10px * root.s;
+                    height: 10px * root.s;
+                    border-radius: 5px * root.s;
+                    background: Tokens.color-accent;
+                    drop-shadow-blur: 14px * root.s;
+                    drop-shadow-color: Tokens.color-accent;
+                }
+                SolidIcon { icon: Icons.vesper-star; size: 26px * root.s; color: Tokens.color-text; }
+            }
+        }
+        Text {
+            text: "VESPER";
+            vertical-alignment: center;
+            font-family: Tokens.font-family-display;
+            font-weight: Tokens.font-weight-bold;
+            font-size: 21px * root.s;
+            letter-spacing: 21px * root.s * Tokens.font-tracking-caps * 1.6;
+            color: Tokens.color-text;
+        }
+    }
+
+    nav := Rectangle {
+        width: root.nav-item-w * 3;
+        height: root.bar-h;
+        // Centred, but slides left of the right cluster on narrow windows (the window controls widen it).
+        x: Math.min((root.width - self.width) / 2, rightbar.x - self.width - 24px * root.s);
+        y: 0;
+        HorizontalLayout {
+            NavLink { width: root.nav-item-w; label: @tr("Home"); active: root.page == 0; font-size: 16px * root.s; clicked => { root.page = 0; } }
+            NavLink { width: root.nav-item-w; label: @tr("Instances"); active: root.page == 1; font-size: 16px * root.s; clicked => { root.page = 1; } }
+            NavLink { width: root.nav-item-w; label: @tr("Mods"); active: root.page == 2; font-size: 16px * root.s; clicked => { root.page = 2; } }
+        }
+        // One indicator that glides between tabs.
+        Rectangle {
+            width: 40px * root.s;
+            height: 3px;
+            border-radius: 1.5px;
+            y: root.bar-h / 2 + 18px * root.s;
+            x: (root.nav-index < 0 ? 1 : root.nav-index) * root.nav-item-w + (root.nav-item-w - self.width) / 2;
+            background: Tokens.color-text;
+            opacity: root.nav-index < 0 ? 0 : 1;
+            animate x { duration: Tokens.spring-hover-duration; easing: Tokens.spring-hover-easing; }
+            animate opacity { duration: Tokens.duration-fast; }
+        }
+    }
+
+    rightbar := HorizontalLayout {
+        width: self.preferred-width;
+        // The account chip's (or the close button's) own padding sits outside the content edge.
+        // (A hidden WindowControls still adds one gap: 10 + 6.)
+        x: root.width - self.width - root.margin + (root.frame-kind == FrameKind.custom ? 9px : 16px) * root.s;
+        y: 0;
+        height: root.bar-h;
+        spacing: 6px * root.s;
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                size: 42px * root.s;
+                icon: Icons.bell;
+                label: @tr("Notifications");
+                badge: true;
+                clicked => { }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                size: 42px * root.s;
+                icon: Icons.settings;
+                label: @tr("Settings");
+                active: root.page == 3;
+                clicked => { root.page = 3; }
+            }
+        }
+        Rectangle { width: 6px * root.s; }
+        VerticalLayout {
+            alignment: center;
+            chip := Rectangle {
+                height: 44px * root.s;
+                width: crow.preferred-width;
+                border-radius: Tokens.radius-md * root.s + 2px;
+                background: root.page == 4 ? Tokens.color-glass-fill-hover : ctouch.has-hover ? Tokens.color-glass-fill : transparent;
+                animate background { duration: Tokens.duration-fast; }
+                accessible-role: button;
+                accessible-label: @tr("Account: {}", root.account-name);
+                crow := HorizontalLayout {
+                    padding-left: 4px * root.s;
+                    padding-right: 10px * root.s;
+                    spacing: 10px * root.s;
+                    VerticalLayout {
+                        alignment: center;
+                        if root.loading: Skeleton { width: 36px * root.s; height: 36px * root.s; border-radius: 10px * root.s; }
+                        if !root.loading: Avatar { size: 36px * root.s; initial: root.account-initial; ok: root.account-ok; }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 1px;
+                        if root.loading: Skeleton { width: 72px * root.s; height: 12px * root.s; }
+                        if !root.loading: Text {
+                            text: root.account-name;
+                            font-weight: Tokens.font-weight-semibold;
+                            font-size: 13px * root.s;
+                            color: Tokens.color-text;
+                            overflow: elide;
+                            max-width: 140px * root.s;
+                        }
+                        if !root.loading: Text {
+                            text: root.account-ok ? @tr("Signed in") : @tr("Action needed");
+                            font-size: 12px * root.s;
+                            color: root.account-ok ? Tokens.color-text-muted : Tokens.color-warning;
+                        }
+                    }
+                }
+                ctouch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.page = 4; }
+                }
+            }
+        }
+        if root.frame-kind == FrameKind.custom: Rectangle { width: 10px * root.s; }
+        controls := WindowControls {
+            visible: root.frame-kind == FrameKind.custom;
+            width: root.frame-kind == FrameKind.custom ? self.preferred-width : 0px;
+            button-size: 42px * root.s;
+            spacing: 6px * root.s;
+            maximized: root.window-maximized;
+            active: root.window-active;
+            native-max-hover: root.native-max-hover;
+            native-max-pressed: root.native-max-pressed;
+            preview-hover: root.preview-caption-hover;
+            minimize => { root.minimize-window(); }
+            toggle-maximize => { root.toggle-maximize-window(); }
+            close => { root.close-window(); }
+        }
+    }
+
+    // ---- Toast (slides in from the right edge it leaves by) ----
+    toast := Glass {
+        property <length> w: 360px * root.s;
+        width: self.w;
+        height: trow.preferred-height;
+        x: root.toast-visible ? root.width - self.w - root.margin * 0.6 : root.width + 24px;
+        y: root.height - self.height - root.margin * 0.6;
+        opacity: root.toast-visible ? 1 : 0;
+        visible: self.opacity > 0.01;
+        radius: Tokens.radius-lg * root.s;
+        fill: Tokens.color-glass-fill-strong;
+        animate x { duration: Tokens.spring-gentle-duration; easing: Tokens.spring-gentle-easing; }
+        animate opacity { duration: Tokens.duration-base; easing: Tokens.easing-standard; }
+        accessible-role: text;
+        accessible-label: root.toast-title + ". " + root.toast-body;
+
+        trow := HorizontalLayout {
+            padding: 16px * root.s;
+            spacing: 14px * root.s;
+            VerticalLayout {
+                alignment: start;
+                Rectangle {
+                    width: 34px * root.s;
+                    height: 34px * root.s;
+                    border-radius: Tokens.radius-md;
+                    background: (root.toast-kind == 0 ? Tokens.color-success : root.toast-kind == 1 ? Tokens.color-warning : Tokens.color-accent).transparentize(0.84);
+                    Icon {
+                        icon: root.toast-kind == 0 ? Icons.circle-check : root.toast-kind == 1 ? Icons.triangle-alert : Icons.info;
+                        size: 18px * root.s;
+                        color: root.toast-kind == 0 ? Tokens.color-success : root.toast-kind == 1 ? Tokens.color-warning : Tokens.color-link-hover;
+                    }
+                }
+            }
+            VerticalLayout {
+                spacing: 3px * root.s;
+                horizontal-stretch: 1;
+                Text { text: root.toast-title; font-weight: Tokens.font-weight-semibold; font-size: 14px * root.s; color: Tokens.color-text; }
+                Text { text: root.toast-body; font-size: 13px * root.s; color: Tokens.color-text-muted; wrap: word-wrap; }
+            }
+            VerticalLayout {
+                alignment: start;
+                IconButton { size: 28px * root.s; icon: Icons.x; label: @tr("Dismiss"); clicked => { root.dismiss-toast(); } }
+            }
+        }
+    }
+
+    // Frameless without an OS border (Linux, Windows 10): a 1 px rim so the edge reads on dark desktops.
+    if root.frame-kind == FrameKind.custom && root.frame-rim: WindowRim {
+        show: !root.window-maximized;
+    }
+}

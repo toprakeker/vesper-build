@@ -1,0 +1,393 @@
+// Content page for the selected instance: mods, resource packs, shader packs, worlds, screenshots
+// and the game log. "Add content" opens the Modrinth browser (browser.slint).
+
+import { Tokens } from "tokens.slint";
+import { Theme, Launcher } from "state.slint";
+import { Icons, Icon, Glass, SecondaryButton, Toggle, Skeleton, PageHeader } from "widgets.slint";
+import { TextField, GhostButton, AccentButton, IconTile, Badge, Segmented } from "controls.slint";
+import { ContentItem, WorldData, ShotData, LogLine } from "data.slint";
+
+component ContentRow inherits Rectangle {
+    in property <ContentItem> item;
+    in property <float> s: 1;
+    property <bool> hovered: t.has-hover;
+    height: 72px * root.s;
+    border-radius: Tokens.radius-lg;
+    background: root.hovered ? Tokens.color-glass-fill-hover : Tokens.color-glass-fill;
+    border-width: 1px;
+    border-color: root.hovered ? Tokens.color-glass-rim-strong : Tokens.color-glass-rim;
+    animate background, border-color { duration: Tokens.duration-fast; }
+    t := TouchArea { }
+    HorizontalLayout {
+        padding-left: 14px * root.s;
+        padding-right: 12px * root.s;
+        spacing: 14px * root.s;
+        VerticalLayout { alignment: center; IconTile { size: 44px * root.s; icon: root.item.icon; has-icon: root.item.has-icon; title: root.item.title; dim: !root.item.enabled; } }
+        VerticalLayout {
+            alignment: center;
+            spacing: 3px * root.s;
+            horizontal-stretch: 1;
+            HorizontalLayout {
+                spacing: 8px * root.s;
+                alignment: start;
+                Text {
+                    text: root.item.title;
+                    font-weight: Tokens.font-weight-semibold;
+                    font-size: 14.5px * root.s;
+                    color: root.item.enabled ? Tokens.color-text : Tokens.color-text-muted;
+                    overflow: elide;
+                    vertical-alignment: center;
+                }
+                Text {
+                    text: root.item.version;
+                    font-size: 12px * root.s;
+                    color: Tokens.color-text-secondary;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                if root.item.update != "": VerticalLayout { alignment: center; Badge { s: root.s; text: @tr("Update {}", root.item.update); tint: Tokens.color-success; } }
+                if root.item.dependency: VerticalLayout { alignment: center; Badge { s: root.s; text: @tr("dependency"); tint: Tokens.color-text-muted; } }
+                if root.item.source == "vesper": VerticalLayout { alignment: center; Badge { s: root.s; text: "Vesper"; } }
+                if root.item.source == "manual": VerticalLayout { alignment: center; Badge { s: root.s; text: @tr("added by hand"); tint: Tokens.color-warning; } }
+            }
+            Text {
+                text: root.item.required-by != "" ? @tr("Needed by {}", root.item.required-by) : root.item.description != "" ? root.item.description : root.item.file;
+                font-size: 12.5px * root.s;
+                color: Tokens.color-text-muted;
+                overflow: elide;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            Toggle {
+                label: root.item.title;
+                checked: root.item.enabled;
+                toggled(v) => { Launcher.toggle-content(root.item.id, v); }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            GhostButton {
+                s: root.s;
+                icon: Icons.trash-2;
+                danger: true;
+                accessible-label: @tr("Remove {}", root.item.title);
+                clicked => { Launcher.remove-content(root.item.id); }
+            }
+        }
+    }
+}
+
+component RowSkeleton inherits Rectangle {
+    in property <float> s: 1;
+    height: 72px * root.s;
+    border-radius: Tokens.radius-lg;
+    background: Tokens.color-glass-fill;
+    HorizontalLayout {
+        padding: 14px * root.s;
+        spacing: 14px * root.s;
+        Skeleton { width: 44px * root.s; height: 44px * root.s; border-radius: 10px * root.s; }
+        VerticalLayout {
+            alignment: center;
+            spacing: 8px * root.s;
+            Skeleton { width: 180px * root.s; height: 14px * root.s; }
+            Skeleton { width: 320px * root.s; height: 11px * root.s; }
+        }
+    }
+}
+
+component WorldRow inherits Rectangle {
+    in property <WorldData> w;
+    in property <float> s: 1;
+    height: 72px * root.s;
+    border-radius: Tokens.radius-lg;
+    background: t.has-hover ? Tokens.color-glass-fill-hover : Tokens.color-glass-fill;
+    border-width: 1px;
+    border-color: Tokens.color-glass-rim;
+    t := TouchArea { }
+    HorizontalLayout {
+        padding-left: 14px * root.s;
+        padding-right: 12px * root.s;
+        spacing: 14px * root.s;
+        VerticalLayout { alignment: center; IconTile { size: 44px * root.s; icon: root.w.icon; has-icon: root.w.has-icon; title: root.w.name; } }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            spacing: 3px * root.s;
+            Text { text: root.w.name; font-weight: Tokens.font-weight-semibold; font-size: 14.5px * root.s; color: Tokens.color-text; overflow: elide; }
+            Text { text: root.w.detail; font-size: 12.5px * root.s; color: Tokens.color-text-muted; overflow: elide; }
+        }
+        VerticalLayout { alignment: center; GhostButton { s: root.s; icon: Icons.archive; label: @tr("Back up"); clicked => { Launcher.backup-world(root.w.folder); } } }
+        VerticalLayout { alignment: center; GhostButton { s: root.s; icon: Icons.folder-open; accessible-label: @tr("Open folder"); clicked => { Launcher.open-world(root.w.folder); } } }
+    }
+}
+
+component ShotTile inherits Rectangle {
+    in property <ShotData> shot;
+    in property <float> s: 1;
+    border-radius: Tokens.radius-lg;
+    background: Tokens.color-surface-raised;
+    clip: true;
+    Image { width: parent.width; height: parent.height; source: root.shot.thumb; image-fit: cover; }
+    Rectangle {
+        background: @linear-gradient(180deg, #0b0e1300 55%, #0b0e13dd 100%);
+        opacity: t.has-hover ? 1 : 0;
+        animate opacity { duration: Tokens.duration-fast; }
+    }
+    t := TouchArea { mouse-cursor: pointer; clicked => { Launcher.open-shot(root.shot.path); } }
+    HorizontalLayout {
+        y: parent.height - self.height - 6px;
+        height: 34px * root.s;
+        padding-left: 10px;
+        padding-right: 6px;
+        opacity: t.has-hover ? 1 : 0;
+        animate opacity { duration: Tokens.duration-fast; }
+        Text { text: root.shot.name; font-size: 12px * root.s; color: Tokens.color-text; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+        GhostButton { s: root.s; icon: Icons.copy; accessible-label: @tr("Copy image"); clicked => { Launcher.copy-shot(root.shot.path); } }
+    }
+    Rectangle { border-radius: parent.border-radius; border-width: 1px; border-color: t.has-hover ? Tokens.color-glass-rim-strong : Tokens.color-glass-rim; }
+}
+
+export component LogView inherits Rectangle {
+    in property <float> s: 1;
+    property <length> line-h: 18px * root.s;
+    border-radius: Tokens.radius-lg;
+    background: Tokens.color-bg-deep.transparentize(0.15);
+    border-width: 1px;
+    border-color: Tokens.color-glass-rim;
+    VerticalLayout {
+        padding: 12px * root.s;
+        spacing: 10px * root.s;
+        HorizontalLayout {
+            spacing: 10px * root.s;
+            TextField {
+                s: root.s;
+                width: 280px * root.s;
+                icon: Icons.search;
+                placeholder: @tr("Search the log");
+                text <=> Launcher.log-filter;
+                edited => { Launcher.log-filter-changed(); }
+            }
+            Segmented {
+                s: root.s;
+                width: 300px * root.s;
+                options: [@tr("All"), @tr("Warnings"), @tr("Errors")];
+                selected <=> Launcher.log-level;
+                changed => { Launcher.log-filter-changed(); }
+            }
+            Text { text: Launcher.log-source; font-size: 12px * root.s; color: Tokens.color-text-secondary; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+            GhostButton { s: root.s; icon: Icons.copy; label: @tr("Copy"); clicked => { Launcher.copy-logs(); } }
+            GhostButton { s: root.s; icon: Icons.upload; label: @tr("Share (mclo.gs)"); clicked => { Launcher.upload-logs(); } }
+            GhostButton { s: root.s; icon: Icons.folder-open; accessible-label: @tr("Open folder"); clicked => { Launcher.open-folder("logs"); } }
+        }
+        flick := Flickable {
+            content-height: Launcher.log-lines.length * root.line-h + 8px;
+            // Keep the newest lines in view while the game writes.
+            content-y: min(0px, self.height - self.content-height);
+            for l[i] in Launcher.log-lines: Text {
+                y: i * root.line-h;
+                height: root.line-h;
+                width: flick.width;
+                text: l.text;
+                font-family: "monospace";
+                font-size: 12px * root.s;
+                overflow: elide;
+                color: l.level == 2 ? Tokens.color-danger : l.level == 1 ? Tokens.color-warning : l.level == 3 ? Theme.accent-hover : Tokens.color-text-muted;
+            }
+            if Launcher.log-lines.length == 0: Text {
+                y: 8px;
+                text: @tr("No log yet. Start the game and its output shows up here.");
+                font-size: 13px * root.s;
+                color: Tokens.color-text-secondary;
+            }
+        }
+    }
+}
+
+export component ContentView inherits Rectangle {
+    in property <float> s: 1;
+    in property <length> margin: 56px;
+    in property <length> top: 72px;
+    in property <string> instance-name;
+
+    property <int> tab: Launcher.content-tab;
+    property <[string]> tabs: [@tr("Mods"), @tr("Resource packs"), @tr("Shaders"), @tr("Worlds"), @tr("Screenshots"), @tr("Logs")];
+
+    header := PageHeader {
+        x: root.margin;
+        y: root.top + 20px * root.s;
+        width: root.width - root.margin * 2 - 520px * root.s;
+        s: root.s;
+        title: root.instance-name;
+        subtitle: Launcher.updates-count > 0 ? @tr("{} items · updates: {}", Launcher.content.length, Launcher.updates-count) : @tr("{} items", Launcher.content.length);
+    }
+    HorizontalLayout {
+        x: root.width - root.margin - self.width;
+        y: header.y + 4px * root.s;
+        width: self.preferred-width;
+        height: 44px * root.s;
+        spacing: 10px * root.s;
+        if Launcher.updates-count > 0: SecondaryButton {
+            button-height: 44px * root.s;
+            font-size: 14px * root.s;
+            icon: Icons.circle-arrow-up;
+            label: @tr("Update all ({})", Launcher.updates-count);
+            clicked => { Launcher.update-all(); }
+        }
+        SecondaryButton {
+            button-height: 44px * root.s;
+            font-size: 14px * root.s;
+            icon: Icons.refresh-cw;
+            label: @tr("Check for updates");
+            clicked => { Launcher.check-updates(); }
+        }
+        AccentButton {
+            s: root.s;
+            height: 44px * root.s;
+            icon: Icons.plus;
+            label: @tr("Add content");
+            clicked => { Launcher.open-browser(); }
+        }
+    }
+
+    tabbar := HorizontalLayout {
+        x: root.margin;
+        y: header.y + header.preferred-height + 22px * root.s;
+        width: root.width - root.margin * 2;
+        height: 40px * root.s;
+        spacing: 6px * root.s;
+        for t[i] in root.tabs: Rectangle {
+            width: tl.preferred-width + 28px * root.s;
+            border-radius: self.height / 2;
+            background: i == root.tab ? Theme.accent : tt.has-hover ? Tokens.color-glass-fill-hover : Tokens.color-glass-fill;
+            border-width: i == root.tab ? 0px : 1px;
+            border-color: Tokens.color-glass-rim;
+            animate background { duration: Tokens.duration-fast; }
+            accessible-role: AccessibleRole.tab;
+            accessible-label: t;
+            accessible-item-selected: i == root.tab;
+            tl := Text {
+                text: t;
+                font-size: 13px * root.s;
+                font-weight: Tokens.font-weight-medium;
+                color: i == root.tab ? Tokens.color-on-accent : Tokens.color-text-muted;
+            }
+            tt := TouchArea { mouse-cursor: pointer; clicked => { Launcher.set-content-tab(i); } }
+        }
+        Rectangle { }
+        if root.tab <= 2: TextField {
+            s: root.s;
+            width: 260px * root.s;
+            icon: Icons.search;
+            placeholder: @tr("Filter");
+            text <=> Launcher.content-filter;
+            edited => { Launcher.refresh-content(); }
+        }
+        if root.tab <= 2 || root.tab == 4: GhostButton {
+            s: root.s;
+            icon: Icons.folder-open;
+            accessible-label: @tr("Open folder");
+            clicked => { Launcher.open-folder(root.tab == 0 ? "mods" : root.tab == 1 ? "resourcepacks" : root.tab == 2 ? "shaderpacks" : "screenshots"); }
+        }
+    }
+
+    property <length> list-y: tabbar.y + tabbar.height + 18px * root.s;
+    property <length> row-h: 72px * root.s;
+    property <length> row-gap: 8px * root.s;
+
+    // Mods / packs / shaders
+    if root.tab <= 2: Flickable {
+        x: root.margin;
+        y: root.list-y;
+        width: root.width - root.margin * 2;
+        height: root.height - self.y;
+        content-height: (Launcher.content-loading ? 6 : Launcher.content.length) * (root.row-h + root.row-gap) + root.margin;
+        if Launcher.content-loading: VerticalLayout {
+            spacing: root.row-gap;
+            height: self.preferred-height;
+            y: 0;
+            for k in 6: RowSkeleton { s: root.s; }
+        }
+        if !Launcher.content-loading: VerticalLayout {
+            spacing: root.row-gap;
+            alignment: start;
+            height: self.preferred-height;
+            y: 0;
+            for item in Launcher.content: ContentRow { s: root.s; item: item; }
+        }
+        if !Launcher.content-loading && Launcher.content.length == 0: VerticalLayout {
+            y: 40px * root.s;
+            height: self.preferred-height;
+            spacing: 14px * root.s;
+            alignment: start;
+            HorizontalLayout { alignment: center; Icon { icon: Icons.puzzle; size: 40px * root.s; color: Tokens.color-text-faint; } }
+            Text {
+                text: Launcher.content-filter != "" ? @tr("Nothing matches \"{}\".", Launcher.content-filter) : @tr("Nothing here yet.");
+                horizontal-alignment: center;
+                font-size: 15px * root.s;
+                color: Tokens.color-text-muted;
+            }
+            HorizontalLayout { alignment: center; AccentButton { s: root.s; icon: Icons.plus; label: @tr("Add content"); clicked => { Launcher.open-browser(); } } }
+        }
+    }
+
+    // Worlds
+    if root.tab == 3: Flickable {
+        x: root.margin;
+        y: root.list-y;
+        width: root.width - root.margin * 2;
+        height: root.height - self.y;
+        content-height: Launcher.worlds.length * (root.row-h + root.row-gap) + root.margin;
+        VerticalLayout {
+            spacing: root.row-gap;
+            alignment: start;
+            height: self.preferred-height;
+            y: 0;
+            for w in Launcher.worlds: WorldRow { s: root.s; w: w; }
+        }
+        if Launcher.worlds.length == 0: Text {
+            y: 40px * root.s;
+            width: parent.width;
+            horizontal-alignment: center;
+            text: @tr("No worlds yet. Singleplayer worlds you create show up here.");
+            font-size: 15px * root.s;
+            color: Tokens.color-text-muted;
+        }
+    }
+
+    // Screenshots
+    property <int> shot-cols: root.width > 1500px ? 4 : 3;
+    property <length> shot-w: (root.width - root.margin * 2 - (root.shot-cols - 1) * 14px * root.s) / root.shot-cols;
+    if root.tab == 4: Flickable {
+        x: root.margin;
+        y: root.list-y;
+        width: root.width - root.margin * 2;
+        height: root.height - self.y;
+        content-height: Math.ceil(Launcher.shots.length / root.shot-cols) * (root.shot-w * 0.5625 + 14px * root.s) + root.margin;
+        for sh[i] in Launcher.shots: ShotTile {
+            x: Math.mod(i, root.shot-cols) * (root.shot-w + 14px * root.s);
+            y: Math.floor(i / root.shot-cols) * (root.shot-w * 0.5625 + 14px * root.s);
+            width: root.shot-w;
+            height: root.shot-w * 0.5625;
+            s: root.s;
+            shot: sh;
+        }
+        if Launcher.shots.length == 0: Text {
+            y: 40px * root.s;
+            width: parent.width;
+            horizontal-alignment: center;
+            text: @tr("No screenshots yet. Press F2 in game.");
+            font-size: 15px * root.s;
+            color: Tokens.color-text-muted;
+        }
+    }
+
+    // Log
+    if root.tab == 5: LogView {
+        x: root.margin;
+        y: root.list-y;
+        width: root.width - root.margin * 2;
+        height: root.height - self.y - root.margin * 0.6;
+        s: root.s;
+    }
+}

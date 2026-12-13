@@ -1,0 +1,477 @@
+// Settings: launcher-wide sections and the selected instance's sections, with a sidebar and search
+// (OneClient-style). Every control writes to `Launcher` and calls settings-changed /
+// instance-settings-changed; Rust validates and saves.
+
+import { Tokens } from "tokens.slint";
+import { Theme, Launcher } from "state.slint";
+import { Icons, Icon, Glass, SecondaryButton, Toggle, Avatar, Skeleton, PageHeader } from "widgets.slint";
+import { TextField, TextArea, Segmented, Select, GhostButton, AccentButton, Caps, FieldRow, ProgressBar, Badge } from "controls.slint";
+import { RuntimeData } from "data.slint";
+
+component SideItem inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <bool> active;
+    in property <float> s: 1;
+    callback clicked();
+    height: 40px * root.s;
+    border-radius: Tokens.radius-md;
+    background: root.active ? Theme.accent : touch.has-hover ? Tokens.color-glass-fill-hover : transparent;
+    animate background { duration: Tokens.duration-fast; easing: Tokens.easing-standard; }
+    accessible-role: tab;
+    accessible-label: root.label;
+    accessible-item-selected: root.active;
+    accessible-action-default => { root.clicked(); }
+    HorizontalLayout {
+        padding-left: 12px * root.s;
+        spacing: 11px * root.s;
+        VerticalLayout { alignment: center; Icon { icon: root.icon; size: 17px * root.s; color: root.active ? Tokens.color-on-accent : Tokens.color-text-muted; } }
+        Text {
+            text: root.label;
+            vertical-alignment: center;
+            font-weight: Tokens.font-weight-medium;
+            font-size: 13.5px * root.s;
+            color: root.active ? Tokens.color-on-accent : Tokens.color-text-muted;
+            overflow: elide;
+        }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// RAM in MB, 512 MB steps.
+component RamSlider inherits Rectangle {
+    in-out property <int> value: 4096;
+    in property <int> minimum: 1024;
+    in property <int> maximum: 16384;
+    in property <float> s: 1;
+    callback changed(int);
+    height: 24px * root.s;
+    property <float> f: Math.clamp((root.value - root.minimum) / max(1, root.maximum - root.minimum), 0, 1);
+    accessible-role: slider;
+    accessible-label: @tr("Memory");
+    accessible-value: root.value + " MB";
+    Rectangle { y: (parent.height - self.height) / 2; height: 6px * root.s; border-radius: self.height / 2; background: Tokens.color-surface-active; }
+    Rectangle {
+        x: 0;
+        y: (parent.height - self.height) / 2;
+        width: parent.width * root.f;
+        height: 6px * root.s;
+        border-radius: self.height / 2;
+        background: Theme.accent;
+    }
+    Rectangle {
+        width: 20px * root.s;
+        height: self.width;
+        border-radius: self.width / 2;
+        x: parent.width * root.f - self.width / 2;
+        y: (parent.height - self.height) / 2;
+        background: Tokens.color-on-accent;
+        drop-shadow-blur: 8px;
+        drop-shadow-color: Theme.accent-glow;
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        function set(px: length) {
+            root.value = Math.clamp(Math.round((px / root.width * (root.maximum - root.minimum) + root.minimum) / 512) * 512, root.minimum, root.maximum);
+        }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) { self.set(self.mouse-x); }
+            if (e.kind == PointerEventKind.up) { root.changed(root.value); }
+        }
+        moved => { if (self.pressed) { self.set(self.mouse-x); } }
+    }
+}
+
+component RamControl inherits VerticalLayout {
+    in-out property <int> value;
+    in property <int> maximum;
+    in property <float> s: 1;
+    callback changed(int);
+    spacing: 4px * root.s;
+    HorizontalLayout {
+        spacing: 12px * root.s;
+        RamSlider { s: root.s; value <=> root.value; maximum: root.maximum; changed(v) => { root.changed(v); } }
+        Text {
+            text: (root.value >= 1024 ? Math.round(root.value / 102.4) / 10 + " GB" : root.value + " MB");
+            width: 64px * root.s;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            font-weight: Tokens.font-weight-semibold;
+            font-size: 13.5px * root.s;
+            color: Tokens.color-text;
+        }
+    }
+    HorizontalLayout {
+        Text { text: "1 GB"; font-size: 11px * root.s; color: Tokens.color-text-secondary; }
+        Rectangle { }
+        Text { text: Math.round(root.maximum / 1024) + " GB"; font-size: 11px * root.s; color: Tokens.color-text-secondary; }
+        Rectangle { width: 76px * root.s; }
+    }
+}
+
+component AccentSwatch inherits Rectangle {
+    in property <color> c;
+    in property <bool> active;
+    callback clicked();
+    width: 30px;
+    height: 30px;
+    border-radius: 15px;
+    background: root.c;
+    border-width: root.active ? 3px : 0px;
+    border-color: Tokens.color-text;
+    drop-shadow-blur: root.active ? 12px : 0px;
+    drop-shadow-color: root.c.transparentize(0.4);
+    TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export component SettingsView inherits Rectangle {
+    in property <float> s: 1;
+    in property <length> margin: 56px;
+    in property <length> top: 72px;
+    in property <string> launcher-version;
+    in property <string> instance-name;
+    in property <image> frost;
+    in property <length> frost-width;
+    in property <length> frost-height;
+    // Account (from AppWindow)
+    in property <string> account-name;
+    in property <string> account-initial;
+    in property <bool> account-ok;
+    in property <string> status-text;
+    in property <string> login-left;
+    in property <float> login-fraction;
+    in-out property <int> section: 0;
+    in property <[bool]> matches: [true, true, true, true, true, true, true, true, true, true, true, true];
+    in-out property <string> query;
+    callback search(string);
+    callback refresh-login();
+
+    property <[string]> labels: [@tr("General"), @tr("Launching"), @tr("Account"), @tr("Java"), @tr("Downloads & storage"), @tr("Updates"), @tr("About"),
+        @tr("Profile"), @tr("Version"), @tr("Memory & Java"), @tr("Game window"), @tr("Advanced")];
+    property <[string]> icons: [Icons.palette, Icons.rocket, Icons.user, Icons.coffee, Icons.hard-drive, Icons.circle-arrow-up, Icons.info,
+        Icons.pencil, Icons.layers, Icons.memory-stick, Icons.monitor, Icons.terminal];
+
+    header := PageHeader {
+        x: root.margin;
+        y: root.top + 20px * root.s;
+        width: root.width - root.margin * 2 - 320px * root.s;
+        s: root.s;
+        title: @tr("Settings");
+        subtitle: @tr("Launcher options on top, the selected instance below. Changes save as you go.");
+    }
+    TextField {
+        x: root.width - root.margin - self.width;
+        y: header.y + 6px * root.s;
+        width: 300px * root.s;
+        s: root.s;
+        icon: Icons.search;
+        placeholder: @tr("Search settings");
+        text <=> root.query;
+        edited(t) => { root.search(t); }
+    }
+
+    Glass {
+        x: root.margin;
+        y: header.y + header.preferred-height + 24px * root.s;
+        width: root.width - root.margin * 2;
+        height: root.height - self.y - root.margin * 0.7;
+        radius: Tokens.radius-xl * root.s;
+        frost: root.frost;
+        frost-width: root.frost-width;
+        frost-height: root.frost-height;
+
+        HorizontalLayout {
+            padding: 12px * root.s;
+            spacing: 0px;
+            Flickable {
+                width: 236px * root.s;
+                content-height: side.preferred-height;
+                side := VerticalLayout {
+                    padding: 8px * root.s;
+                    spacing: 3px * root.s;
+                    alignment: start;
+                    Caps { s: root.s; text: @tr("LAUNCHER"); }
+                    Rectangle { height: 4px * root.s; }
+                    for l[i] in root.labels: VerticalLayout {
+                        spacing: 3px * root.s;
+                        if i == 7: VerticalLayout {
+                            padding-top: 14px * root.s;
+                            spacing: 4px * root.s;
+                            Caps { s: root.s; text: @tr("INSTANCE"); }
+                            Text { text: root.instance-name; font-size: 12px * root.s; color: Tokens.color-text-secondary; overflow: elide; }
+                        }
+                        if root.matches[i]: SideItem {
+                            s: root.s;
+                            icon: root.icons[i];
+                            label: l;
+                            active: root.section == i;
+                            clicked => { root.section = i; }
+                        }
+                    }
+                }
+            }
+            Rectangle { width: 1px; background: Tokens.color-glass-rim; }
+            Flickable {
+                content-height: max(self.height, body.preferred-height);
+                body := VerticalLayout {
+                    padding: 20px * root.s;
+                    padding-left: 26px * root.s;
+                    spacing: 10px * root.s;
+                    alignment: start;
+                    Text {
+                        text: root.labels[root.section];
+                        font-family: Tokens.font-family-display;
+                        font-weight: Tokens.font-weight-semibold;
+                        font-size: 20px * root.s;
+                        color: Tokens.color-text;
+                    }
+                    Rectangle { height: 4px * root.s; }
+
+                    // ---------------- Launcher: General
+                    if root.section == 0: VerticalLayout {
+                        spacing: 10px * root.s;
+                        FieldRow { s: root.s; icon: Icons.languages; title: @tr("Language"); help: @tr("Turkish is the default."); control-width: 260px;
+                            Segmented { s: root.s; options: ["Türkçe", "English"]; selected <=> Launcher.s-language; changed => { Launcher.settings-changed(); } }
+                        }
+                        FieldRow { s: root.s; icon: Icons.palette; title: @tr("Accent colour"); help: @tr("Play button, selection rings and highlights."); control-width: 260px;
+                            HorizontalLayout {
+                                spacing: 10px;
+                                alignment: end;
+                                for c[i] in Launcher.accents: AccentSwatch {
+                                    c: c;
+                                    active: i == Launcher.s-accent;
+                                    clicked => { Launcher.s-accent = i; Launcher.settings-changed(); }
+                                }
+                            }
+                        }
+                        FieldRow { s: root.s; icon: Icons.sparkles; title: @tr("Animations"); help: @tr("Springs, slides and fades across the launcher."); control-width: 60px;
+                            HorizontalLayout { alignment: end; Toggle { label: @tr("Animations"); checked <=> Launcher.s-animations; toggled => { Launcher.settings-changed(); } } }
+                        }
+                        FieldRow { s: root.s; icon: Icons.eye-off; title: @tr("Reduce motion"); help: @tr("Cross-fades instead of sliding pages."); control-width: 60px;
+                            HorizontalLayout { alignment: end; Toggle { label: @tr("Reduce motion"); checked <=> Launcher.s-reduce-motion; toggled => { Launcher.settings-changed(); } } }
+                        }
+                        FieldRow { s: root.s; icon: Icons.keyboard; title: @tr("Keyboard shortcuts"); help: @tr("Ctrl+Enter Play · Ctrl+1/2/3 pages · Ctrl+, settings · Ctrl+L log · Ctrl+K add content · Esc closes dialogs"); control-width: 0px; }
+                    }
+
+                    // ---------------- Launching
+                    if root.section == 1: VerticalLayout {
+                        spacing: 10px * root.s;
+                        FieldRow { s: root.s; icon: Icons.rocket; title: @tr("When the game starts"); help: @tr("Minimise keeps the log streaming in the background."); control-width: 380px;
+                            Segmented { s: root.s; options: [@tr("Keep open"), @tr("Minimise"), @tr("Close")]; selected <=> Launcher.s-launch-behaviour; changed => { Launcher.settings-changed(); } }
+                        }
+                        FieldRow { s: root.s; icon: Icons.rotate-ccw; title: @tr("Come back when the game exits"); help: @tr("Restore the window and show a crash report if it crashed."); control-width: 60px;
+                            HorizontalLayout { alignment: end; Toggle { label: @tr("Reopen on exit"); checked <=> Launcher.s-reopen; toggled => { Launcher.settings-changed(); } } }
+                        }
+                        FieldRow { s: root.s; icon: Icons.scroll-text; title: @tr("Show the log while playing"); help: @tr("Switch to the log tab when Play is pressed."); control-width: 60px;
+                            HorizontalLayout { alignment: end; Toggle { label: @tr("Open log on launch"); checked <=> Launcher.s-open-log; toggled => { Launcher.settings-changed(); } } }
+                        }
+                        FieldRow { s: root.s; icon: Icons.power; title: @tr("Start with the computer"); help: @tr("Opens Vesper minimised when you sign in."); control-width: 60px;
+                            HorizontalLayout { alignment: end; Toggle { label: @tr("Start with the computer"); checked <=> Launcher.s-start-with-os; toggled => { Launcher.settings-changed(); } } }
+                        }
+                        FieldRow { s: root.s; icon: Icons.users; title: @tr("Discord status"); help: @tr("Show \"Playing Minecraft with Vesper\" in Discord while the game runs."); control-width: 60px;
+                            HorizontalLayout { alignment: end; Toggle { label: @tr("Discord status"); checked <=> Launcher.s-discord; toggled => { Launcher.settings-changed(); } } }
+                        }
+                    }
+
+                    // ---------------- Account
+                    if root.section == 2: VerticalLayout {
+                        spacing: 10px * root.s;
+                        Rectangle {
+                            border-radius: Tokens.radius-lg;
+                            background: Tokens.color-surface-raised.transparentize(0.25);
+                            border-width: 1px;
+                            border-color: Tokens.color-stroke;
+                            VerticalLayout {
+                                padding: 18px * root.s;
+                                spacing: 12px * root.s;
+                                HorizontalLayout {
+                                    spacing: 14px * root.s;
+                                    Avatar { size: 48px * root.s; initial: root.account-initial; ok: root.account-ok; }
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Text { text: root.account-name; font-family: Tokens.font-family-display; font-weight: Tokens.font-weight-bold; font-size: 18px * root.s; color: Tokens.color-text; }
+                                        Text { text: root.account-ok ? @tr("Signed in through the Modrinth App · valid for {}", root.login-left) : @tr("Login needs a refresh"); font-size: 12.5px * root.s; color: root.account-ok ? Tokens.color-text-muted : Tokens.color-warning; }
+                                    }
+                                    Rectangle { }
+                                    VerticalLayout { alignment: center; SecondaryButton { button-height: 40px * root.s; font-size: 13px * root.s; icon: Icons.refresh-cw; label: @tr("Refresh now"); clicked => { root.refresh-login(); } } }
+                                }
+                                ProgressBar { value: root.account-ok ? root.login-fraction : 0; }
+                                Text { text: root.status-text; font-size: 12.5px * root.s; color: Tokens.color-text-secondary; wrap: word-wrap; }
+                            }
+                        }
+                        FieldRow { s: root.s; icon: Icons.refresh-cw; title: @tr("Refresh the login automatically"); help: @tr("When it runs out, Vesper starts the Modrinth App minimised for a few seconds so it renews the login, then closes it."); control-width: 60px;
+                            HorizontalLayout { alignment: end; Toggle { label: @tr("Auto refresh"); checked <=> Launcher.s-auto-refresh; toggled => { Launcher.settings-changed(); } } }
+                        }
+                        FieldRow { s: root.s; icon: Icons.shield-check; title: @tr("Read-only"); help: @tr("Vesper reads the Modrinth App's login and never changes it. No Microsoft sign-in, tokens never leave this computer."); control-width: 0px; }
+                        FieldRow { s: root.s; icon: Icons.box; title: @tr("Modrinth App"); help: Launcher.modrinth-app; control-width: 0px; }
+                    }
+
+                    // ---------------- Java
+                    if root.section == 3: VerticalLayout {
+                        spacing: 10px * root.s;
+                        Text { text: @tr("Vesper downloads the Java version each Minecraft version asks for (Java 21 for 1.21.11) from Mojang. Installed runtimes:"); font-size: 13px * root.s; color: Tokens.color-text-muted; wrap: word-wrap; }
+                        for r in Launcher.runtimes: FieldRow { s: root.s; icon: Icons.coffee; title: r.name; help: r.detail; control-width: 120px;
+                            HorizontalLayout { alignment: end; GhostButton { s: root.s; icon: Icons.trash-2; label: @tr("Remove"); danger: true; clicked => { Launcher.java-remove(r.name); } } }
+                        }
+                        if Launcher.runtimes.length == 0: Text { text: @tr("None yet. Java is downloaded on the first Play."); font-size: 13px * root.s; color: Tokens.color-text-secondary; }
+                        HorizontalLayout { alignment: start; SecondaryButton { button-height: 40px * root.s; font-size: 13px * root.s; icon: Icons.download; label: @tr("Download Java 21 now"); clicked => { Launcher.java-download(); } } }
+                        FieldRow { s: root.s; icon: Icons.memory-stick; title: @tr("Default memory for new instances"); control-width: 320px;
+                            RamControl { s: root.s; value <=> Launcher.s-default-memory; maximum: Launcher.system-memory-mb; changed => { Launcher.settings-changed(); } }
+                        }
+                        FieldRow { s: root.s; icon: Icons.cpu; title: @tr("Default JVM arguments"); help: @tr("Used for new instances. -XX:+UseCompactObjectHeaders is always removed."); control-width: 340px;
+                            TextField { s: root.s; mono: true; text <=> Launcher.s-default-jvm; accepted => { Launcher.settings-changed(); } edited => { Launcher.settings-changed(); } }
+                        }
+                        FieldRow { s: root.s; icon: Icons.coffee; title: @tr("Default Java path"); help: @tr("Leave empty for automatic."); control-width: 340px;
+                            TextField { s: root.s; mono: true; placeholder: @tr("Automatic"); text <=> Launcher.s-default-java; edited => { Launcher.settings-changed(); } }
+                        }
+                    }
+
+                    // ---------------- Downloads & storage
+                    if root.section == 4: VerticalLayout {
+                        spacing: 10px * root.s;
+                        FieldRow { s: root.s; icon: Icons.download; title: @tr("Parallel downloads"); help: @tr("Game files. Modrinth downloads always use 4."); control-width: 300px;
+                            Segmented { s: root.s; options: ["2", "4", "8", "12"]; selected: Launcher.s-concurrency <= 2 ? 0 : Launcher.s-concurrency <= 4 ? 1 : Launcher.s-concurrency <= 8 ? 2 : 3;
+                                changed(i) => { Launcher.s-concurrency = i == 0 ? 2 : i == 1 ? 4 : i == 2 ? 8 : 12; Launcher.settings-changed(); } }
+                        }
+                        FieldRow { s: root.s; icon: Icons.hard-drive; title: @tr("Game file cache"); help: @tr("Versions, libraries and assets shared by all instances. Empty = default. Takes effect after a restart."); control-width: 340px;
+                            TextField { s: root.s; mono: true; placeholder: @tr("Default"); text <=> Launcher.s-cache-dir; edited => { Launcher.settings-changed(); } }
+                        }
+                        FieldRow { s: root.s; icon: Icons.folder; title: @tr("Instances folder"); help: @tr("Empty = default. Takes effect after a restart; existing instances are not moved."); control-width: 340px;
+                            TextField { s: root.s; mono: true; placeholder: @tr("Default"); text <=> Launcher.s-instances-dir; edited => { Launcher.settings-changed(); } }
+                        }
+                        FieldRow { s: root.s; icon: Icons.download; title: @tr("Import from another launcher"); help: @tr("Modrinth App, Prism, MultiMC, CurseForge, the Minecraft Launcher and OneClient. Their files are only read."); control-width: 200px;
+                            HorizontalLayout { alignment: end; GhostButton { s: root.s; icon: Icons.download; label: @tr("Import…"); clicked => { Launcher.open-import(0); } } }
+                        }
+                        FieldRow { s: root.s; icon: Icons.trash-2; title: @tr("Clear cache"); help: @tr("Mod icons and search results: {}. Game files stay.", Launcher.cache-size); control-width: 140px;
+                            HorizontalLayout { alignment: end; GhostButton { s: root.s; icon: Icons.trash-2; label: @tr("Clear"); clicked => { Launcher.clear-cache(); } } }
+                        }
+                        FieldRow { s: root.s; icon: Icons.folder-open; title: @tr("Data folder"); help: Launcher.data-dir; control-width: 260px;
+                            HorizontalLayout {
+                                alignment: end;
+                                spacing: 4px;
+                                GhostButton { s: root.s; icon: Icons.folder-open; label: @tr("Data"); clicked => { Launcher.open-folder("data"); } }
+                                GhostButton { s: root.s; icon: Icons.scroll-text; label: @tr("Logs"); clicked => { Launcher.open-folder("launcher-logs"); } }
+                            }
+                        }
+                    }
+
+                    // ---------------- Updates
+                    if root.section == 5: VerticalLayout {
+                        spacing: 10px * root.s;
+                        FieldRow { s: root.s; icon: Icons.circle-arrow-up; title: @tr("Check for launcher updates"); help: @tr("Looks at Vesper's GitHub releases when the launcher starts."); control-width: 60px;
+                            HorizontalLayout { alignment: end; Toggle { label: @tr("Check for updates"); checked <=> Launcher.s-check-updates; toggled => { Launcher.settings-changed(); } } }
+                        }
+                        FieldRow { s: root.s; icon: Icons.zap; title: @tr("Update channel"); control-width: 260px;
+                            Segmented { s: root.s; options: [@tr("Stable"), @tr("Beta")]; selected <=> Launcher.s-channel; changed => { Launcher.settings-changed(); } }
+                        }
+                        FieldRow { s: root.s; icon: Icons.info; title: @tr("Vesper {}", root.launcher-version); help: Launcher.update-status; control-width: 180px;
+                            HorizontalLayout { alignment: end; GhostButton { s: root.s; icon: Icons.refresh-cw; label: @tr("Check now"); clicked => { Launcher.check-launcher-update(); } } }
+                        }
+                    }
+
+                    // ---------------- About
+                    if root.section == 6: VerticalLayout {
+                        spacing: 10px * root.s;
+                        FieldRow { s: root.s; icon: Icons.info; title: @tr("Vesper {}", root.launcher-version); help: @tr("Private build for Toprak. Native Rust + Slint."); control-width: 0px; }
+                        FieldRow { s: root.s; icon: Icons.package; title: @tr("Open-source parts"); help: @tr("Fonts: Poppins and Inter (SIL OFL 1.1). Icons: Lucide (ISC). UI: Slint. Content: Modrinth API."); control-width: 0px; }
+                    }
+
+                    // ---------------- Instance: profile
+                    if root.section == 7: VerticalLayout {
+                        spacing: 10px * root.s;
+                        FieldRow { s: root.s; icon: Icons.pencil; title: @tr("Name"); control-width: 320px;
+                            TextField { s: root.s; text <=> Launcher.i-name; accepted => { Launcher.instance-settings-changed(); } }
+                        }
+                        FieldRow { s: root.s; icon: Icons.file-text; title: @tr("Subtitle"); help: @tr("Shown under the name on Home."); control-width: 320px;
+                            TextField { s: root.s; text <=> Launcher.i-subtitle; edited => { Launcher.instance-settings-changed(); } }
+                        }
+                        FieldRow { s: root.s; icon: Icons.image; title: @tr("Cover art"); help: @tr("Built-in art, or your own image (PNG/JPG path)."); control-width: 380px;
+                            VerticalLayout {
+                                spacing: 8px * root.s;
+                                Segmented { s: root.s; options: ["Dusk", "Skyline", "Meadow", "Canyon"]; selected <=> Launcher.i-art; changed => { Launcher.i-cover = ""; Launcher.instance-settings-changed(); } }
+                                TextField { s: root.s; mono: true; placeholder: @tr("Path to an image (optional)"); text <=> Launcher.i-cover; accepted => { Launcher.instance-settings-changed(); } }
+                            }
+                        }
+                        FieldRow { s: root.s; icon: Icons.server; title: @tr("Quick join server"); help: @tr("Home shows a button that starts the game straight into this server."); control-width: 320px;
+                            TextField { s: root.s; mono: true; placeholder: "play.example.net"; text <=> Launcher.i-quick-join; edited => { Launcher.instance-settings-changed(); } }
+                        }
+                        FieldRow { s: root.s; icon: Icons.keyboard; title: @tr("Settings from another launcher"); help: @tr("Keybinds, video and sound settings and mod configs from a Modrinth App, Prism, CurseForge, Minecraft Launcher or OneClient instance."); control-width: 200px;
+                            HorizontalLayout { alignment: end; GhostButton { s: root.s; icon: Icons.download; label: @tr("Bring over…"); clicked => { Launcher.open-import(1); } } }
+                        }
+                        FieldRow { s: root.s; icon: Icons.folder-open; title: @tr("Game folder"); help: Launcher.i-dir; control-width: 140px;
+                            HorizontalLayout { alignment: end; GhostButton { s: root.s; icon: Icons.folder-open; label: @tr("Open"); clicked => { Launcher.open-folder("game"); } } }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px * root.s;
+                            alignment: start;
+                            SecondaryButton { button-height: 40px * root.s; font-size: 13px * root.s; icon: Icons.copy; label: @tr("Duplicate"); clicked => { Launcher.duplicate-instance(); } }
+                            SecondaryButton { button-height: 40px * root.s; font-size: 13px * root.s; icon: Icons.file-archive; label: @tr("Export .mrpack"); clicked => { Launcher.export-instance(); } }
+                            SecondaryButton { button-height: 40px * root.s; font-size: 13px * root.s; icon: Icons.trash-2; label: @tr("Delete instance"); clicked => { Launcher.delete-instance(); } }
+                        }
+                    }
+
+                    // ---------------- Instance: version
+                    if root.section == 8: VerticalLayout {
+                        spacing: 10px * root.s;
+                        FieldRow { s: root.s; icon: Icons.layers; title: @tr("Minecraft version"); help: @tr("Changing it checks every installed mod for a matching version first."); control-width: 260px;
+                            Select {
+                                s: root.s;
+                                options: Launcher.game-versions;
+                                selected: Launcher.game-version-index;
+                                changed(i) => { Launcher.i-version = Launcher.game-versions[i]; Launcher.change-version(); }
+                            }
+                        }
+                        FieldRow { s: root.s; icon: Icons.box; title: @tr("Fabric Loader"); help: Launcher.i-loader-version == "" ? @tr("Latest stable, pinned on the first Play.") : @tr("Pinned to {}.", Launcher.i-loader-version); control-width: 0px; }
+                    }
+
+                    // ---------------- Instance: memory & java
+                    if root.section == 9: VerticalLayout {
+                        spacing: 10px * root.s;
+                        FieldRow { s: root.s; icon: Icons.memory-stick; title: @tr("Memory"); help: @tr("4 GB suits most mod sets. More is not always faster."); control-width: 340px;
+                            RamControl { s: root.s; value <=> Launcher.i-memory; maximum: Launcher.system-memory-mb; changed => { Launcher.instance-settings-changed(); } }
+                        }
+                        FieldRow { s: root.s; icon: Icons.cpu; title: @tr("JVM arguments"); help: @tr("G1 defaults. -XX:+UseCompactObjectHeaders is always removed."); control-width: 380px;
+                            TextArea { s: root.s; text <=> Launcher.i-jvm; edited => { Launcher.instance-settings-changed(); } }
+                        }
+                        FieldRow { s: root.s; icon: Icons.coffee; title: @tr("Java"); help: @tr("Path to java/javaw. Empty = automatic (Java 21 from Mojang)."); control-width: 380px;
+                            TextField { s: root.s; mono: true; placeholder: @tr("Automatic"); text <=> Launcher.i-java; edited => { Launcher.instance-settings-changed(); } }
+                        }
+                    }
+
+                    // ---------------- Instance: window
+                    if root.section == 10: VerticalLayout {
+                        spacing: 10px * root.s;
+                        FieldRow { s: root.s; icon: Icons.monitor; title: @tr("Window size"); help: @tr("Empty = Minecraft's default."); control-width: 260px;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                TextField { s: root.s; placeholder: "1920"; text <=> Launcher.i-width; edited => { Launcher.instance-settings-changed(); } }
+                                Text { text: "×"; vertical-alignment: center; color: Tokens.color-text-muted; }
+                                TextField { s: root.s; placeholder: "1080"; text <=> Launcher.i-height; edited => { Launcher.instance-settings-changed(); } }
+                            }
+                        }
+                        FieldRow { s: root.s; icon: Icons.maximize; title: @tr("Fullscreen"); control-width: 60px;
+                            HorizontalLayout { alignment: end; Toggle { label: @tr("Fullscreen"); checked <=> Launcher.i-fullscreen; toggled => { Launcher.instance-settings-changed(); } } }
+                        }
+                    }
+
+                    // ---------------- Instance: advanced
+                    if root.section == 11: VerticalLayout {
+                        spacing: 10px * root.s;
+                        FieldRow { s: root.s; icon: Icons.terminal; title: @tr("Game arguments"); help: @tr("Added after Minecraft's own."); control-width: 380px;
+                            TextField { s: root.s; mono: true; text <=> Launcher.i-game-args; edited => { Launcher.instance-settings-changed(); } }
+                        }
+                        FieldRow { s: root.s; icon: Icons.list; title: @tr("Environment variables"); help: @tr("One KEY=value per line."); control-width: 380px;
+                            TextArea { s: root.s; placeholder: "MESA_GL_VERSION_OVERRIDE=4.6"; text <=> Launcher.i-env; edited => { Launcher.instance-settings-changed(); } }
+                        }
+                        FieldRow { s: root.s; icon: Icons.play; title: @tr("Before launch"); help: @tr("Command run in the game folder before Minecraft starts (60 s limit)."); control-width: 380px;
+                            TextField { s: root.s; mono: true; text <=> Launcher.i-pre; edited => { Launcher.instance-settings-changed(); } }
+                        }
+                        FieldRow { s: root.s; icon: Icons.square; title: @tr("After exit"); help: @tr("Command run after the game closes."); control-width: 380px;
+                            TextField { s: root.s; mono: true; text <=> Launcher.i-post; edited => { Launcher.instance-settings-changed(); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

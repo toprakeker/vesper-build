@@ -1,0 +1,159 @@
+// Data shapes shared between the Rust side and the pages.
+
+export struct InstanceData {
+    // Folder name; stable id for Rust.
+    id: string,
+    name: string,
+    version: string,
+    loader: string,
+    loader-version: string,
+    subtitle: string,
+    description: string,
+    art: image,
+    // Pre-blurred copy of `art` for the frosted glass and the inner-page backdrop.
+    backdrop: image,
+    mods: int,
+    memory: string,
+    last-played: string,
+    playtime: string,
+    running: bool,
+}
+
+export struct ModData {
+    name: string,
+    author: string,
+    description: string,
+    category: string,
+    version: string,
+    enabled: bool,
+    initial: string,
+    tint: color,
+}
+
+export struct NewsData {
+    tag: string,
+    title: string,
+    date: string,
+    body: string,
+}
+
+// A file in an instance (mod, resource pack or shader pack).
+export struct ContentItem {
+    id: string,
+    title: string,
+    version: string,
+    description: string,
+    icon: image,
+    has-icon: bool,
+    enabled: bool,
+    kind: int,
+    // New version number when an update is available, else "".
+    update: string,
+    // "modrinth" / "manual" / "vesper"
+    source: string,
+    dependency: bool,
+    required-by: string,
+    file: string,
+}
+
+// A Modrinth search hit.
+export struct BrowseItem {
+    id: string,
+    title: string,
+    author: string,
+    description: string,
+    downloads: string,
+    icon: image,
+    has-icon: bool,
+    installed: bool,
+    tags: string,
+}
+
+export struct VersionOption {
+    id: string,
+    label: string,
+    kind: string,
+    date: string,
+}
+
+export struct PresetData {
+    id: string,
+    slug: string,
+    title: string,
+    description: string,
+    group: string,
+    icon: image,
+    has-icon: bool,
+    selected: bool,
+    available: bool,
+    note: string,
+    // Layout (computed in Rust): column 0/1, card rows and group headers above this card.
+    col: int,
+    rows-before: int,
+    headers-before: int,
+}
+
+export struct PresetHeader {
+    group: int,
+    rows-before: int,
+    headers-before: int,
+}
+
+export struct WorldData {
+    name: string,
+    folder: string,
+    detail: string,
+    icon: image,
+    has-icon: bool,
+}
+
+export struct ShotData {
+    path: string,
+    name: string,
+    thumb: image,
+}
+
+export struct LogLine {
+    text: string,
+    // 0 info, 1 warn, 2 error, 3 launcher
+    level: int,
+}
+
+export struct RuntimeData {
+    name: string,
+    detail: string,
+}
+
+export struct OptionalData {
+    id: string,
+    title: string,
+    wanted-by: string,
+    checked: bool,
+}
+
+// Import from another launcher: a launcher found on this computer.
+export struct ImportLauncher {
+    name: string,
+    detail: string,
+    count: int,
+}
+
+// One instance of that launcher.
+export struct ImportSource {
+    name: string,
+    detail: string,
+    // Why only its settings can come over ("" when the whole instance can).
+    note: string,
+    supported: bool,
+}
+
+// A line of the import review (a category, or a settings group).
+export struct ImportRow {
+    title: string,
+    detail: string,
+    size: string,
+    // Index into ImportModal.row-icons.
+    icon: int,
+    checked: bool,
+    enabled: bool,
+}

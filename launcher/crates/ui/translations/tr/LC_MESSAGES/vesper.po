@@ -1,0 +1,818 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: tr\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Vesper plays on its own now"
+msgstr "Vesper artık oyunu kendisi açıyor"
+
+msgid "Play installs Minecraft, Fabric and Java by itself and starts the game with your Modrinth App login."
+msgstr "Oyna, Minecraft'ı, Fabric'i ve Java'yı kendisi kurar ve oyunu Modrinth App girişinle başlatır."
+
+msgid "Mods, packs and shaders from Modrinth"
+msgstr "Modrinth'ten mod, paket ve gölgelendirici"
+
+msgid "Search, pick a version and install with every dependency checked. Updates in one click."
+msgstr "Ara, sürüm seç ve tüm bağımlılıklar kontrol edilerek kur. Güncellemeler tek tıkla."
+
+msgid "Music widget and player hero"
+msgstr "Müzik kartı ve oyuncu görünümü"
+
+msgid "The Vesper menu shows what is playing and your own skin in the centre."
+msgstr "Vesper menüsü çalan müziği ve ortada kendi skin'ini gösteriyor."
+
+msgid "Home"
+msgstr "Ana sayfa"
+
+msgid "Instances"
+msgstr "Profiller"
+
+msgid "Mods"
+msgstr "Modlar"
+
+msgid "Notifications"
+msgstr "Bildirimler"
+
+msgid "Settings"
+msgstr "Ayarlar"
+
+msgid "Account: {}"
+msgstr "Hesap: {}"
+
+msgid "Signed in"
+msgstr "Giriş yapıldı"
+
+msgid "Action needed"
+msgstr "İşlem gerekli"
+
+msgid "Dismiss"
+msgstr "Kapat"
+
+msgid "by {}"
+msgstr "{} tarafından"
+
+msgid "Installed"
+msgstr "Kurulu"
+
+msgid "Add content"
+msgstr "İçerik ekle"
+
+msgid "From Modrinth, filtered for {}"
+msgstr "Modrinth'ten, {} için filtrelendi"
+
+msgid "Close"
+msgstr "Kapat"
+
+msgid "Search Modrinth"
+msgstr "Modrinth'te ara"
+
+msgid "Resource packs"
+msgstr "Kaynak paketleri"
+
+msgid "Shaders"
+msgstr "Gölgelendiriciler"
+
+msgid "Relevance"
+msgstr "İlgi"
+
+msgid "Downloads"
+msgstr "İndirme"
+
+msgid "Newest"
+msgstr "En yeni"
+
+msgid "Updated"
+msgstr "Güncellenen"
+
+msgid "Loading"
+msgstr "Yükleniyor"
+
+msgid "Load more"
+msgstr "Daha fazla"
+
+msgid "Nothing found. Try another word."
+msgstr "Bir şey bulunamadı. Başka bir kelime dene."
+
+msgid "Pick something on the left to see its versions."
+msgstr "Sürümlerini görmek için soldan bir şey seç."
+
+msgid "VERSION"
+msgstr "SÜRÜM"
+
+msgid "No version for this instance's Minecraft version."
+msgstr "Bu profilin Minecraft sürümü için sürüm yok."
+
+msgid "Reinstall / change version"
+msgstr "Yeniden kur / sürüm değiştir"
+
+msgid "Install"
+msgstr "Kur"
+
+msgid "Working out dependencies"
+msgstr "Bağımlılıklar çözümleniyor"
+
+msgid "Can't install this combination"
+msgstr "Bu birleşim kurulamaz"
+
+msgid "WILL BE INSTALLED"
+msgstr "KURULACAKLAR"
+
+msgid "OPTIONAL EXTRAS"
+msgstr "İSTEĞE BAĞLI EKLER"
+
+msgid "{} (suggested by {})"
+msgstr "{} ({} öneriyor)"
+
+msgid "NOTES"
+msgstr "NOTLAR"
+
+msgid "Cancel"
+msgstr "İptal"
+
+msgid "Update {}"
+msgstr "Güncelleme {}"
+
+msgid "dependency"
+msgstr "bağımlılık"
+
+msgid "added by hand"
+msgstr "elle eklendi"
+
+msgid "Needed by {}"
+msgstr "{} için gerekli"
+
+msgid "Remove {}"
+msgstr "{} kaldır"
+
+msgid "Back up"
+msgstr "Yedekle"
+
+msgid "Open folder"
+msgstr "Klasörü aç"
+
+msgid "Copy image"
+msgstr "Görseli kopyala"
+
+msgid "Search the log"
+msgstr "Günlükte ara"
+
+msgid "All"
+msgstr "Tümü"
+
+msgid "Warnings"
+msgstr "Uyarılar"
+
+msgid "Errors"
+msgstr "Hatalar"
+
+msgid "Copy"
+msgstr "Kopyala"
+
+msgid "Share (mclo.gs)"
+msgstr "Paylaş (mclo.gs)"
+
+msgid "No log yet. Start the game and its output shows up here."
+msgstr "Henüz günlük yok. Oyunu başlat, çıktısı burada görünür."
+
+msgid "Worlds"
+msgstr "Dünyalar"
+
+msgid "Screenshots"
+msgstr "Ekran görüntüleri"
+
+msgid "Logs"
+msgstr "Günlükler"
+
+msgid "{} items · updates: {}"
+msgstr "{} öğe · güncelleme: {}"
+
+msgid "{} items"
+msgstr "{} öğe"
+
+msgid "Update all ({})"
+msgstr "Tümünü güncelle ({})"
+
+msgid "Check for updates"
+msgstr "Güncellemeleri kontrol et"
+
+msgid "Filter"
+msgstr "Filtrele"
+
+msgid "Nothing matches \"{}\"."
+msgstr "\"{}\" ile eşleşen bir şey yok."
+
+msgid "Nothing here yet."
+msgstr "Burada henüz bir şey yok."
+
+msgid "No worlds yet. Singleplayer worlds you create show up here."
+msgstr "Henüz dünya yok. Oluşturduğun tek oyunculu dünyalar burada görünür."
+
+msgid "No screenshots yet. Press F2 in game."
+msgstr "Henüz ekran görüntüsü yok. Oyunda F2'ye bas."
+
+msgid "Likely cause: {}"
+msgstr "Muhtemel neden: {}"
+
+msgid "LAST LOG LINES"
+msgstr "SON GÜNLÜK SATIRLARI"
+
+msgid "Open report"
+msgstr "Raporu aç"
+
+msgid "Full log"
+msgstr "Tüm günlük"
+
+msgid "Disable it"
+msgstr "Kapat"
+
+msgid "Log"
+msgstr "Günlük"
+
+msgid "Stop the game"
+msgstr "Oyunu durdur"
+
+msgid "Starting {}%"
+msgstr "Başlıyor %{}"
+
+msgid "Running"
+msgstr "Çalışıyor"
+
+msgid "Play"
+msgstr "Oyna"
+
+msgid "Instance"
+msgstr "Profil"
+
+msgid "Instance settings"
+msgstr "Profil ayarları"
+
+msgid "Join {}"
+msgstr "{} sunucusuna katıl"
+
+msgid "Check again"
+msgstr "Tekrar kontrol et"
+
+msgid "What's new"
+msgstr "Yenilikler"
+
+msgid "Changelog"
+msgstr "Değişiklikler"
+
+msgid "Your instances"
+msgstr "Profillerin"
+
+msgid "Manage instances"
+msgstr "Profilleri yönet"
+
+msgid "All instances"
+msgstr "Tüm profiller"
+
+msgid "Settings only"
+msgstr "Yalnızca ayarlar"
+
+msgid "Bring settings into {}"
+msgstr "Ayarları {} profiline getir"
+
+msgid "Import from another launcher"
+msgstr "Başka bir launcher'dan içe aktar"
+
+msgid "Pick where your keybinds, video and sound settings and mod configs come from."
+msgstr "Tuş atamaları, görüntü ve ses ayarları ile mod ayarlarının nereden geleceğini seç."
+
+msgid "Pick an instance. Its mods, settings and worlds come over into a new Vesper instance; you see everything before anything is copied."
+msgstr "Bir profil seç. Modları, ayarları ve dünyaları yeni bir Vesper profiline gelir; hiçbir şey kopyalanmadan önce hepsini görürsün."
+
+msgid "FOUND ON THIS COMPUTER"
+msgstr "BU BİLGİSAYARDA BULUNANLAR"
+
+msgid "No other launcher found. Paste a folder below."
+msgstr "Başka launcher bulunamadı. Aşağıya bir klasör yapıştır."
+
+msgid "ANOTHER FOLDER"
+msgstr "BAŞKA BİR KLASÖR"
+
+msgid "Instance or launcher folder"
+msgstr "Profil ya da launcher klasörü"
+
+msgid "Look in this folder"
+msgstr "Bu klasöre bak"
+
+msgid "No instances here."
+msgstr "Burada profil yok."
+
+msgid "Vesper only reads these folders. Nothing in the other launcher changes."
+msgstr "Vesper bu klasörleri yalnızca okur. Diğer launcher'da hiçbir şey değişmez."
+
+msgid "New instance"
+msgstr "Yeni profil"
+
+msgid "INTO {}"
+msgstr "HEDEF: {}"
+
+msgid "WHAT COMES OVER"
+msgstr "NELER GELECEK"
+
+msgid "MODS ({})"
+msgstr "MODLAR ({})"
+
+msgid "found on Modrinth: tracked, updatable, {} of them as dependencies"
+msgstr "Modrinth'te bulundu: takip edilir, güncellenebilir; {} tanesi bağımlılık"
+
+msgid "kept as local files"
+msgstr "yerel dosya olarak kalır"
+
+msgid "left out (Prestige injector, duplicate disabled copies)"
+msgstr "dışarıda kalır (Prestige injector, kapalı kopyalar)"
+
+msgid "{} of the imported mods were turned off there and stay off."
+msgstr "İçe aktarılan modlardan {} tanesi orada kapalıydı, kapalı kalır."
+
+msgid "NEW INSTANCE"
+msgstr "YENİ PROFİL"
+
+msgid "Name"
+msgstr "Ad"
+
+msgid "Link folders"
+msgstr "Klasörleri bağla"
+
+msgid "Configs, packs, worlds and screenshots stay shared with the other launcher: changes show up in both. Options, servers and mods are always copied."
+msgstr "Ayarlar, paketler, dünyalar ve ekran görüntüleri diğer launcher ile ortak kalır: değişiklikler ikisinde de görünür. Seçenekler, sunucular ve modlar her zaman kopyalanır."
+
+msgid "Everything is copied. The other launcher keeps its own files."
+msgstr "Her şey kopyalanır. Diğer launcher kendi dosyalarını korur."
+
+msgid "Add the Vesper client mod"
+msgstr "Vesper istemci modunu ekle"
+
+msgid "Picked options are merged into this instance's options.txt; the rest of its options stay. Mod configs overwrite files with the same name. Everything replaced is kept in the instance's backups folder first."
+msgstr "Seçilen seçenekler bu profilin options.txt dosyasına eklenir; diğer seçenekleri aynen kalır. Mod ayarları aynı adlı dosyaların üzerine yazılır. Değişen her şey önce profilin yedek klasörüne alınır."
+
+msgid "Back"
+msgstr "Geri"
+
+msgid "Bring settings over"
+msgstr "Ayarları getir"
+
+msgid "Import"
+msgstr "İçe aktar"
+
+msgid "Minecraft {} · {} mods"
+msgstr "Minecraft {} · {} mod"
+
+msgid "Fabric 1.21.11 with the Vesper essentials"
+msgstr "Vesper temelleriyle Fabric 1.21.11"
+
+msgid "Each instance keeps its own mods, worlds and settings. The selected one is what Play starts."
+msgstr "Her profilin kendi modları, dünyaları ve ayarları var. Oyna seçili profili başlatır."
+
+msgid "From another launcher"
+msgstr "Başka launcher'dan"
+
+msgid "Import .mrpack"
+msgstr ".mrpack içe aktar"
+
+msgid "{} mods"
+msgstr "{} mod"
+
+msgid "Last played"
+msgstr "Son oynama"
+
+msgid "Playtime"
+msgstr "Oyun süresi"
+
+msgid "Memory"
+msgstr "Bellek"
+
+msgid "Fabric Loader"
+msgstr "Fabric Loader"
+
+msgid "latest"
+msgstr "en yeni"
+
+msgid "Rename"
+msgstr "Yeniden adlandır"
+
+msgid "Duplicate"
+msgstr "Çoğalt"
+
+msgid "Export .mrpack"
+msgstr ".mrpack dışa aktar"
+
+msgid "Delete"
+msgstr "Sil"
+
+msgid "PERFORMANCE"
+msgstr "PERFORMANS"
+
+msgid "HUD & QUALITY OF LIFE"
+msgstr "HUD VE KOLAYLIK"
+
+msgid "RESOURCE PACKS"
+msgstr "KAYNAK PAKETLERİ"
+
+msgid "Set up {}"
+msgstr "{} kurulumu"
+
+msgid "Pick what to add before the first start. Everything comes from Modrinth; dependencies and conflicts are checked for you. You can change all of it later under Mods."
+msgstr "İlk açılıştan önce eklemek istediklerini seç. Hepsi Modrinth'ten gelir; bağımlılıklar ve çakışmalar senin için kontrol edilir. Hepsini sonra Modlar'dan değiştirebilirsin."
+
+msgid "Renderer mods replace each other: keep either Sodium or Polydium unless you know both work together."
+msgstr "Görüntü motoru modları birbirinin yerini alır: birlikte çalıştıklarından emin değilsen ya Sodium ya da Polydium kullan."
+
+msgid "Skip"
+msgstr "Atla"
+
+msgid "Install selected"
+msgstr "Seçilenleri kur"
+
+msgid "Account"
+msgstr "Hesap"
+
+msgid "Vesper plays with the Minecraft account you use in the Modrinth App. No extra Microsoft sign-in."
+msgstr "Vesper, Modrinth App'te kullandığın Minecraft hesabıyla oynar. Ek Microsoft girişi yok."
+
+msgid "Minecraft: Java Edition"
+msgstr "Minecraft: Java Edition"
+
+msgid "Checking"
+msgstr "Kontrol ediliyor"
+
+msgid "Needs attention"
+msgstr "İlgi gerekiyor"
+
+msgid "Login"
+msgstr "Giriş"
+
+msgid "valid for {}"
+msgstr "{} geçerli"
+
+msgid "expired"
+msgstr "süresi doldu"
+
+msgid "Read-only: Vesper never changes or uploads the Modrinth App's account. When the login runs out, Vesper opens the Modrinth App minimised for a few seconds so it renews it. Tokens stay on this computer."
+msgstr "Salt okunur: Vesper, Modrinth App hesabını asla değiştirmez veya yüklemez. Girişin süresi dolunca Vesper, yenilemesi için Modrinth App'i birkaç saniyeliğine küçültülmüş açar. Anahtarlar bu bilgisayarda kalır."
+
+msgid "Refresh now"
+msgstr "Şimdi yenile"
+
+msgid "How sign-in works"
+msgstr "Giriş nasıl çalışır"
+
+msgid "Sign in once in the Modrinth App"
+msgstr "Modrinth App'te bir kez giriş yap"
+
+msgid "Use the account you already play with. Nothing new to set up."
+msgstr "Zaten oynadığın hesabı kullan. Kurulacak yeni bir şey yok."
+
+msgid "Vesper reads that login"
+msgstr "Vesper bu girişi okur"
+
+msgid "Read-only, straight from the Modrinth App on this computer."
+msgstr "Salt okunur, doğrudan bu bilgisayardaki Modrinth App'ten."
+
+msgid "Vesper keeps it fresh"
+msgstr "Vesper girişi taze tutar"
+
+msgid "Logins last a day. When one runs out, Vesper briefly starts the Modrinth App minimised so it renews the login."
+msgstr "Girişler bir gün sürer. Süresi dolunca Vesper, girişi yenilemesi için Modrinth App'i kısa süreliğine küçültülmüş başlatır."
+
+msgid "General"
+msgstr "Genel"
+
+msgid "Launching"
+msgstr "Başlatma"
+
+msgid "Java"
+msgstr "Java"
+
+msgid "Downloads & storage"
+msgstr "İndirme ve depolama"
+
+msgid "Updates"
+msgstr "Güncellemeler"
+
+msgid "About"
+msgstr "Hakkında"
+
+msgid "Profile"
+msgstr "Profil"
+
+msgid "Version"
+msgstr "Sürüm"
+
+msgid "Memory & Java"
+msgstr "Bellek ve Java"
+
+msgid "Game window"
+msgstr "Oyun penceresi"
+
+msgid "Advanced"
+msgstr "Gelişmiş"
+
+msgid "Launcher options on top, the selected instance below. Changes save as you go."
+msgstr "Üstte launcher seçenekleri, altta seçili profil. Değişiklikler anında kaydedilir."
+
+msgid "Search settings"
+msgstr "Ayarlarda ara"
+
+msgid "LAUNCHER"
+msgstr "LAUNCHER"
+
+msgid "INSTANCE"
+msgstr "PROFİL"
+
+msgid "Language"
+msgstr "Dil"
+
+msgid "Turkish is the default."
+msgstr "Varsayılan Türkçe."
+
+msgid "Accent colour"
+msgstr "Vurgu rengi"
+
+msgid "Play button, selection rings and highlights."
+msgstr "Oyna düğmesi, seçim halkaları ve vurgular."
+
+msgid "Animations"
+msgstr "Animasyonlar"
+
+msgid "Springs, slides and fades across the launcher."
+msgstr "Launcher genelinde yaylanma, kayma ve geçişler."
+
+msgid "Reduce motion"
+msgstr "Hareketi azalt"
+
+msgid "Cross-fades instead of sliding pages."
+msgstr "Sayfa kaydırma yerine yumuşak geçiş."
+
+msgid "Keyboard shortcuts"
+msgstr "Klavye kısayolları"
+
+msgid "Ctrl+Enter Play · Ctrl+1/2/3 pages · Ctrl+, settings · Ctrl+L log · Ctrl+K add content · Esc closes dialogs"
+msgstr "Ctrl+Enter Oyna · Ctrl+1/2/3 sayfalar · Ctrl+, ayarlar · Ctrl+L günlük · Ctrl+K içerik ekle · Esc pencereleri kapatır"
+
+msgid "When the game starts"
+msgstr "Oyun başladığında"
+
+msgid "Minimise keeps the log streaming in the background."
+msgstr "Küçült, günlüğün arka planda akmasını sağlar."
+
+msgid "Keep open"
+msgstr "Açık kalsın"
+
+msgid "Minimise"
+msgstr "Küçült"
+
+msgid "Come back when the game exits"
+msgstr "Oyun kapanınca geri gel"
+
+msgid "Restore the window and show a crash report if it crashed."
+msgstr "Pencereyi geri aç, çöktüyse çökme raporunu göster."
+
+msgid "Reopen on exit"
+msgstr "Kapanınca yeniden aç"
+
+msgid "Show the log while playing"
+msgstr "Oynarken günlüğü göster"
+
+msgid "Switch to the log tab when Play is pressed."
+msgstr "Oyna'ya basınca günlük sekmesine geç."
+
+msgid "Open log on launch"
+msgstr "Başlarken günlüğü aç"
+
+msgid "Start with the computer"
+msgstr "Bilgisayarla başlat"
+
+msgid "Opens Vesper minimised when you sign in."
+msgstr "Oturum açtığında Vesper'i küçültülmüş açar."
+
+msgid "Discord status"
+msgstr "Discord durumu"
+
+msgid "Show \"Playing Minecraft with Vesper\" in Discord while the game runs."
+msgstr "Oyun açıkken Discord'da \"Vesper ile Minecraft oynuyor\" göster."
+
+msgid "Signed in through the Modrinth App · valid for {}"
+msgstr "Modrinth App üzerinden giriş yapıldı · {} geçerli"
+
+msgid "Login needs a refresh"
+msgstr "Girişin yenilenmesi gerekiyor"
+
+msgid "Refresh the login automatically"
+msgstr "Girişi otomatik yenile"
+
+msgid "When it runs out, Vesper starts the Modrinth App minimised for a few seconds so it renews the login, then closes it."
+msgstr "Süresi dolunca Vesper, girişi yenilemesi için Modrinth App'i birkaç saniyeliğine küçültülmüş başlatır, sonra kapatır."
+
+msgid "Auto refresh"
+msgstr "Otomatik yenile"
+
+msgid "Read-only"
+msgstr "Salt okunur"
+
+msgid "Vesper reads the Modrinth App's login and never changes it. No Microsoft sign-in, tokens never leave this computer."
+msgstr "Vesper, Modrinth App girişini okur ve asla değiştirmez. Microsoft girişi yok, anahtarlar bu bilgisayardan çıkmaz."
+
+msgid "Modrinth App"
+msgstr "Modrinth App"
+
+msgid "Vesper downloads the Java version each Minecraft version asks for (Java 21 for 1.21.11) from Mojang. Installed runtimes:"
+msgstr "Vesper, her Minecraft sürümünün istediği Java'yı (1.21.11 için Java 21) Mojang'dan indirir. Kurulu Java'lar:"
+
+msgid "Remove"
+msgstr "Kaldır"
+
+msgid "None yet. Java is downloaded on the first Play."
+msgstr "Henüz yok. Java ilk Oyna'da indirilir."
+
+msgid "Download Java 21 now"
+msgstr "Java 21'i şimdi indir"
+
+msgid "Default memory for new instances"
+msgstr "Yeni profiller için varsayılan bellek"
+
+msgid "Default JVM arguments"
+msgstr "Varsayılan JVM argümanları"
+
+msgid "Used for new instances. -XX:+UseCompactObjectHeaders is always removed."
+msgstr "Yeni profillerde kullanılır. -XX:+UseCompactObjectHeaders her zaman çıkarılır."
+
+msgid "Default Java path"
+msgstr "Varsayılan Java yolu"
+
+msgid "Leave empty for automatic."
+msgstr "Otomatik için boş bırak."
+
+msgid "Automatic"
+msgstr "Otomatik"
+
+msgid "Parallel downloads"
+msgstr "Paralel indirme"
+
+msgid "Game files. Modrinth downloads always use 4."
+msgstr "Oyun dosyaları. Modrinth indirmeleri her zaman 4."
+
+msgid "Game file cache"
+msgstr "Oyun dosyası önbelleği"
+
+msgid "Versions, libraries and assets shared by all instances. Empty = default. Takes effect after a restart."
+msgstr "Tüm profillerin paylaştığı sürümler, kütüphaneler ve dosyalar. Boş = varsayılan. Yeniden başlatınca geçerli olur."
+
+msgid "Default"
+msgstr "Varsayılan"
+
+msgid "Instances folder"
+msgstr "Profiller klasörü"
+
+msgid "Empty = default. Takes effect after a restart; existing instances are not moved."
+msgstr "Boş = varsayılan. Yeniden başlatınca geçerli olur; mevcut profiller taşınmaz."
+
+msgid "Modrinth App, Prism, MultiMC, CurseForge, the Minecraft Launcher and OneClient. Their files are only read."
+msgstr "Modrinth App, Prism, MultiMC, CurseForge, Minecraft Launcher ve OneClient. Dosyaları yalnızca okunur."
+
+msgid "Import…"
+msgstr "İçe aktar…"
+
+msgid "Clear cache"
+msgstr "Önbelleği temizle"
+
+msgid "Mod icons and search results: {}. Game files stay."
+msgstr "Mod simgeleri ve arama sonuçları: {}. Oyun dosyaları kalır."
+
+msgid "Clear"
+msgstr "Temizle"
+
+msgid "Data folder"
+msgstr "Veri klasörü"
+
+msgid "Data"
+msgstr "Veri"
+
+msgid "Check for launcher updates"
+msgstr "Launcher güncellemelerini kontrol et"
+
+msgid "Looks at Vesper's GitHub releases when the launcher starts."
+msgstr "Launcher açılırken Vesper'in GitHub sürümlerine bakar."
+
+msgid "Update channel"
+msgstr "Güncelleme kanalı"
+
+msgid "Stable"
+msgstr "Kararlı"
+
+msgid "Beta"
+msgstr "Beta"
+
+msgid "Vesper {}"
+msgstr "Vesper {}"
+
+msgid "Check now"
+msgstr "Şimdi kontrol et"
+
+msgid "Private build for Toprak. Native Rust + Slint."
+msgstr "Toprak'a özel sürüm. Yerel Rust + Slint."
+
+msgid "Open-source parts"
+msgstr "Açık kaynak parçalar"
+
+msgid "Fonts: Poppins and Inter (SIL OFL 1.1). Icons: Lucide (ISC). UI: Slint. Content: Modrinth API."
+msgstr "Yazı tipleri: Poppins ve Inter (SIL OFL 1.1). Simgeler: Lucide (ISC). Arayüz: Slint. İçerik: Modrinth API."
+
+msgid "Subtitle"
+msgstr "Alt başlık"
+
+msgid "Shown under the name on Home."
+msgstr "Ana sayfada adın altında görünür."
+
+msgid "Cover art"
+msgstr "Kapak görseli"
+
+msgid "Built-in art, or your own image (PNG/JPG path)."
+msgstr "Hazır görsel ya da kendi resmin (PNG/JPG yolu)."
+
+msgid "Path to an image (optional)"
+msgstr "Resim yolu (isteğe bağlı)"
+
+msgid "Quick join server"
+msgstr "Hızlı katılma sunucusu"
+
+msgid "Home shows a button that starts the game straight into this server."
+msgstr "Ana sayfada oyunu doğrudan bu sunucuya açan bir düğme görünür."
+
+msgid "Settings from another launcher"
+msgstr "Başka launcher'dan ayarlar"
+
+msgid "Keybinds, video and sound settings and mod configs from a Modrinth App, Prism, CurseForge, Minecraft Launcher or OneClient instance."
+msgstr "Modrinth App, Prism, CurseForge, Minecraft Launcher ya da OneClient profilinden tuş atamaları, görüntü ve ses ayarları ve mod ayarları."
+
+msgid "Bring over…"
+msgstr "Getir…"
+
+msgid "Game folder"
+msgstr "Oyun klasörü"
+
+msgid "Open"
+msgstr "Aç"
+
+msgid "Delete instance"
+msgstr "Profili sil"
+
+msgid "Minecraft version"
+msgstr "Minecraft sürümü"
+
+msgid "Changing it checks every installed mod for a matching version first."
+msgstr "Değiştirmeden önce her kurulu mod için uygun sürüm kontrol edilir."
+
+msgid "Latest stable, pinned on the first Play."
+msgstr "En yeni kararlı, ilk Oyna'da sabitlenir."
+
+msgid "Pinned to {}."
+msgstr "{} sürümüne sabitlendi."
+
+msgid "4 GB suits most mod sets. More is not always faster."
+msgstr "Çoğu mod seti için 4 GB yeterli. Fazlası her zaman daha hızlı değildir."
+
+msgid "JVM arguments"
+msgstr "JVM argümanları"
+
+msgid "G1 defaults. -XX:+UseCompactObjectHeaders is always removed."
+msgstr "G1 varsayılanları. -XX:+UseCompactObjectHeaders her zaman çıkarılır."
+
+msgid "Path to java/javaw. Empty = automatic (Java 21 from Mojang)."
+msgstr "java/javaw yolu. Boş = otomatik (Mojang'dan Java 21)."
+
+msgid "Window size"
+msgstr "Pencere boyutu"
+
+msgid "Empty = Minecraft's default."
+msgstr "Boş = Minecraft varsayılanı."
+
+msgid "Fullscreen"
+msgstr "Tam ekran"
+
+msgid "Game arguments"
+msgstr "Oyun argümanları"
+
+msgid "Added after Minecraft's own."
+msgstr "Minecraft'ın kendi argümanlarından sonra eklenir."
+
+msgid "Environment variables"
+msgstr "Ortam değişkenleri"
+
+msgid "One KEY=value per line."
+msgstr "Her satıra bir ANAHTAR=değer."
+
+msgid "Before launch"
+msgstr "Başlamadan önce"
+
+msgid "Command run in the game folder before Minecraft starts (60 s limit)."
+msgstr "Minecraft başlamadan önce oyun klasöründe çalışan komut (60 sn sınır)."
+
+msgid "After exit"
+msgstr "Kapandıktan sonra"
+
+msgid "Command run after the game closes."
+msgstr "Oyun kapandıktan sonra çalışan komut."

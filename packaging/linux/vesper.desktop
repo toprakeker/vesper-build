@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Vesper
+Comment=Vesper Minecraft launcher
+Exec=vesper
+Icon=vesper
+Categories=Game;
+Terminal=false
+StartupWMClass=vesper

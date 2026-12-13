@@ -1,0 +1,475 @@
+// Shared building blocks for the Vesper launcher. Colours, radii and motion come from `Tokens`
+// (design/tokens.json); line icons from `Icons` (Lucide, ISC).
+
+import { Tokens } from "tokens.slint";
+import { Theme } from "state.slint";
+import { Icons } from "icons.slint";
+
+export { Icons }
+
+// Stroke icon on Lucide's 24x24 grid.
+export component Icon inherits Path {
+    in property <string> icon;
+    in property <length> size: 20px;
+    in property <brush> color: Tokens.color-text;
+    in property <length> weight: 1.75px;
+    width: root.size;
+    height: root.size;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    commands: root.icon;
+    stroke: root.color;
+    stroke-width: root.weight;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    fill: transparent;
+}
+
+// Filled glyph on the same grid (star mark, play triangle).
+export component SolidIcon inherits Path {
+    in property <string> icon;
+    in property <length> size: 20px;
+    in property <brush> color: Tokens.color-text;
+    width: root.size;
+    height: root.size;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    commands: root.icon;
+    fill: root.color;
+    stroke: transparent;
+    stroke-width: 0px;
+}
+
+// Translucent panel. Slint has no backdrop blur, so the "frost" is a pre-blurred copy of the page art
+// drawn inside the clip at the same window position as the art behind it.
+export component Glass inherits Rectangle {
+    in property <length> radius: Tokens.radius-xl;
+    in property <brush> fill: Tokens.color-glass-fill;
+    in property <image> frost;
+    in property <length> frost-width;
+    in property <length> frost-height;
+    in property <bool> elevated: true;
+    in property <brush> rim: Tokens.color-glass-rim;
+    border-radius: root.radius;
+    background: Tokens.color-surface.transparentize(0.5);
+    drop-shadow-blur: root.elevated ? Tokens.shadow-panel-blur : 0px;
+    drop-shadow-offset-y: root.elevated ? Tokens.shadow-panel-y : 0px;
+    drop-shadow-color: root.elevated ? Tokens.shadow-panel-color : transparent;
+
+    Rectangle {
+        border-radius: root.radius;
+        clip: true;
+        if root.frost-width > 0: Image {
+            x: -root.absolute-position.x;
+            y: -root.absolute-position.y;
+            width: root.frost-width;
+            height: root.frost-height;
+            source: root.frost;
+            image-fit: cover;
+        }
+        Rectangle { background: root.fill; }
+        // Light catching the top of the material.
+        Rectangle {
+            background: @linear-gradient(180deg, Tokens.color-glass-highlight 0%, transparent 35%);
+        }
+    }
+    @children
+    Rectangle {
+        border-radius: root.radius;
+        border-width: 1px;
+        border-color: root.rim;
+    }
+}
+
+// The one primary action. Fixed footprint; the face grows on hover and sinks on press.
+export component PrimaryButton inherits Rectangle {
+    in property <string> label: "Play";
+    in property <string> icon: Icons.play-solid;
+    in property <bool> enabled: true;
+    in property <bool> busy: false;
+    in property <float> progress: 0;
+    in property <length> face-width: 184px;
+    in property <length> face-height: 56px;
+    in property <length> font-size: 18px;
+    in property <bool> force-hover: false;
+    in property <bool> force-press: false;
+    callback clicked();
+
+    property <bool> hovered: (touch.has-hover || root.force-hover) && root.enabled && !root.busy;
+    property <bool> pressed: (touch.pressed || root.force-press) && root.enabled && !root.busy;
+
+    width: root.face-width + 12px;
+    height: root.face-height + 8px;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { root.clicked(); }
+
+    face := Rectangle {
+        width: root.face-width + (root.pressed ? -6px : root.hovered ? 6px : 0px);
+        height: root.face-height + (root.pressed ? -3px : root.hovered ? 3px : 0px);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: Tokens.radius-md;
+        background: !root.enabled ? Tokens.color-surface-hover
+            : root.busy ? Tokens.color-surface-active
+            : root.pressed ? Theme.accent-pressed
+            : root.hovered ? Theme.accent-hover
+            : Theme.accent;
+        drop-shadow-color: !root.enabled ? transparent : root.hovered ? Tokens.shadow-button-hover-color : Tokens.shadow-button-color;
+        drop-shadow-blur: root.pressed ? 10px : root.hovered ? Tokens.shadow-button-hover-blur : Tokens.shadow-button-blur;
+        drop-shadow-offset-y: root.pressed ? 2px : root.hovered ? Tokens.shadow-button-hover-y : Tokens.shadow-button-y;
+        animate width, height { duration: Tokens.spring-playful-duration; easing: Tokens.spring-playful-easing; }
+        animate background { duration: Tokens.duration-fast; easing: Tokens.easing-standard; }
+        animate drop-shadow-blur, drop-shadow-offset-y { duration: Tokens.spring-hover-duration; easing: Tokens.spring-hover-easing; }
+
+        // Launch progress fills the face from the left.
+        Rectangle {
+            border-radius: Tokens.radius-md;
+            clip: true;
+            Rectangle {
+                x: 0;
+                width: root.busy ? parent.width * root.progress : 0px;
+                background: Theme.accent;
+                animate width { duration: Tokens.duration-slow; easing: Tokens.easing-standard; }
+            }
+            // Soft top highlight so the blue reads as a lit surface, not a flat sticker.
+            Rectangle {
+                background: @linear-gradient(180deg, #ffffff1f 0%, #ffffff00 55%);
+            }
+        }
+
+        HorizontalLayout {
+            alignment: center;
+            spacing: 10px;
+            if !root.busy: VerticalLayout {
+                alignment: center;
+                SolidIcon {
+                    icon: root.icon;
+                    size: root.font-size;
+                    color: root.enabled ? Tokens.color-on-accent : Tokens.color-text-secondary;
+                }
+            }
+            Text {
+                text: root.label;
+                vertical-alignment: center;
+                font-family: Tokens.font-family-display;
+                font-weight: Tokens.font-weight-semibold;
+                font-size: root.font-size;
+                color: root.enabled ? Tokens.color-on-accent : Tokens.color-text-secondary;
+            }
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled && !root.busy;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Quiet button on glass: secondary actions.
+export component SecondaryButton inherits Rectangle {
+    in property <string> label;
+    in property <string> icon;
+    in property <length> button-height: 44px;
+    in property <length> font-size: 14px;
+    in property <bool> active: false;
+    callback clicked();
+    property <bool> hovered: touch.has-hover;
+    height: root.button-height;
+    width: max(root.button-height, button-row.preferred-width);
+    border-radius: Tokens.radius-md;
+    background: touch.pressed ? Tokens.color-surface-active
+        : root.hovered || root.active ? Tokens.color-glass-fill-hover
+        : Tokens.color-glass-fill;
+    border-width: 1px;
+    border-color: root.hovered ? Tokens.color-glass-rim-strong : Tokens.color-glass-rim;
+    animate background, border-color { duration: Tokens.duration-fast; easing: Tokens.easing-standard; }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+
+    button-row := HorizontalLayout {
+        padding-left: root.label == "" ? 0px : root.button-height * 0.36;
+        padding-right: root.label == "" ? 0px : root.button-height * 0.4;
+        spacing: 8px;
+        alignment: center;
+        if root.icon != "": VerticalLayout {
+            alignment: center;
+            Icon {
+                icon: root.icon;
+                size: root.font-size * 1.3;
+                color: root.hovered ? Tokens.color-text : Tokens.color-text-muted;
+                animate color { duration: Tokens.duration-fast; }
+            }
+        }
+        if root.label != "": Text {
+            text: root.label;
+            vertical-alignment: center;
+            font-weight: Tokens.font-weight-medium;
+            font-size: root.font-size;
+            color: Tokens.color-text;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Bare icon button for the top bar.
+export component IconButton inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <length> size: 40px;
+    in property <bool> active: false;
+    in property <bool> badge: false;
+    callback clicked();
+    property <bool> hovered: touch.has-hover;
+    width: root.size;
+    height: root.size;
+    border-radius: Tokens.radius-md;
+    background: touch.pressed ? Tokens.color-surface-active
+        : root.active ? Tokens.color-glass-fill-hover
+        : root.hovered ? Tokens.color-glass-fill
+        : transparent;
+    animate background { duration: Tokens.duration-fast; easing: Tokens.easing-standard; }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+
+    Icon {
+        icon: root.icon;
+        size: root.size * 0.52;
+        color: root.hovered || root.active ? Tokens.color-text : Tokens.color-text-muted;
+        animate color { duration: Tokens.duration-fast; }
+    }
+    if root.badge: Rectangle {
+        x: parent.width * 0.62;
+        y: parent.height * 0.2;
+        width: 8px;
+        height: 8px;
+        border-radius: 4px;
+        background: Theme.accent;
+        border-width: 1.5px;
+        border-color: Tokens.color-bg;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Pill label. `strong` = OneClient-style light pill with accent text (loader badge on art).
+export component Chip inherits Rectangle {
+    in property <string> text;
+    in property <bool> strong: false;
+    in property <brush> tint: Tokens.color-text-muted;
+    in property <length> font-size: 12px;
+    height: root.font-size * 2;
+    width: chip-row.preferred-width;
+    border-radius: self.height / 2;
+    background: root.strong ? Tokens.color-text.transparentize(0.08) : Tokens.color-glass-fill-hover;
+    border-width: root.strong ? 0px : 1px;
+    border-color: Tokens.color-glass-rim;
+    chip-row := HorizontalLayout {
+        padding-left: root.font-size * 0.85;
+        padding-right: root.font-size * 0.85;
+        Text {
+            text: root.text;
+            vertical-alignment: center;
+            font-weight: root.strong ? Tokens.font-weight-semibold : Tokens.font-weight-medium;
+            font-size: root.font-size;
+            color: root.strong ? Theme.accent : root.tint;
+        }
+    }
+}
+
+export component Toggle inherits Rectangle {
+    in-out property <bool> checked;
+    in property <string> label;
+    callback toggled(bool);
+    width: 42px;
+    height: 24px;
+    border-radius: 12px;
+    background: root.checked ? Theme.accent : Tokens.color-surface-active;
+    border-width: root.checked ? 0px : 1px;
+    border-color: Tokens.color-glass-rim;
+    animate background { duration: Tokens.duration-fast; easing: Tokens.easing-standard; }
+    accessible-role: switch;
+    accessible-label: root.label;
+    accessible-checked: root.checked;
+    accessible-action-default => { touch.clicked(); }
+
+    Rectangle {
+        width: 18px;
+        height: 18px;
+        y: 3px;
+        x: root.checked ? parent.width - self.width - 3px : 3px;
+        border-radius: 9px;
+        background: Tokens.color-on-accent;
+        drop-shadow-blur: 4px;
+        drop-shadow-offset-y: 1px;
+        drop-shadow-color: #00000059;
+        animate x { duration: Tokens.spring-hover-duration; easing: Tokens.spring-hover-easing; }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+}
+
+// Placeholder while something loads. The sweep only runs while it is on screen.
+export component Skeleton inherits Rectangle {
+    in property <bool> animated: true;
+    border-radius: Tokens.radius-sm;
+    background: Tokens.color-skeleton;
+    clip: true;
+    if root.animated: Rectangle {
+        property <float> phase: Math.mod(animation-tick() / 1ms, Tokens.duration-shimmer / 1ms) / (Tokens.duration-shimmer / 1ms);
+        width: max(root.width * 0.6, 80px);
+        x: -self.width + (root.width + self.width) * self.phase;
+        background: @linear-gradient(90deg, Tokens.color-skeleton-shine.transparentize(1) 0%, Tokens.color-skeleton-shine 50%, Tokens.color-skeleton-shine.transparentize(1) 100%);
+    }
+}
+
+// Square avatar with initials (the real skin head arrives with the account API).
+export component Avatar inherits Rectangle {
+    in property <string> initial;
+    in property <bool> ok: true;
+    in property <length> size: 36px;
+    in property <bool> show-status: true;
+    width: root.size;
+    height: root.size;
+    border-radius: root.size * 0.28;
+    background: @linear-gradient(135deg, Tokens.color-stroke-strong 0%, Tokens.color-dusk 100%);
+    border-width: 1px;
+    border-color: Tokens.color-glass-rim;
+    Text {
+        text: root.initial;
+        font-family: Tokens.font-family-display;
+        font-weight: Tokens.font-weight-bold;
+        font-size: root.size * 0.42;
+        color: Tokens.color-on-accent;
+    }
+    if root.show-status: Rectangle {
+        x: parent.width - self.width * 0.75;
+        y: parent.height - self.height * 0.75;
+        width: max(10px, root.size * 0.26);
+        height: self.width;
+        border-radius: self.width / 2;
+        border-width: 2px;
+        border-color: Tokens.color-bg;
+        background: root.ok ? Tokens.color-success : Tokens.color-warning;
+    }
+}
+
+export component NavLink inherits Rectangle {
+    in property <string> label;
+    in property <bool> active;
+    in property <length> font-size: 15px;
+    callback clicked();
+    property <bool> hovered: touch.has-hover;
+    accessible-role: tab;
+    accessible-label: root.label;
+    accessible-item-selected: root.active;
+    accessible-action-default => { root.clicked(); }
+    Text {
+        text: root.label;
+        font-family: Tokens.font-family-display;
+        font-weight: Tokens.font-weight-medium;
+        font-size: root.font-size;
+        color: root.active || root.hovered ? Tokens.color-text : Tokens.color-text-muted;
+        animate color { duration: Tokens.duration-fast; easing: Tokens.easing-standard; }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Inline link in the link colour.
+export component Link inherits Text {
+    callback clicked();
+    font-weight: Tokens.font-weight-medium;
+    color: touch.has-hover ? Tokens.color-text : Tokens.color-text-muted;
+    animate color { duration: Tokens.duration-fast; }
+    accessible-role: button;
+    accessible-action-default => { root.clicked(); }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Section heading used on every page: big geometric title + one muted line.
+export component PageHeader inherits VerticalLayout {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <float> s: 1;
+    height: self.preferred-height;
+    spacing: 6px * root.s;
+    Text {
+        text: root.title;
+        font-family: Tokens.font-family-display;
+        font-weight: Tokens.font-weight-bold;
+        font-size: 36px * root.s;
+        letter-spacing: 36px * root.s * Tokens.font-tracking-display;
+        color: Tokens.color-text;
+    }
+    Text {
+        text: root.subtitle;
+        font-size: 15px * root.s;
+        color: Tokens.color-text-muted;
+        wrap: word-wrap;
+    }
+}
+
+// Card row inside settings/account panels.
+export component SettingCard inherits Rectangle {
+    in property <string> title;
+    in property <string> description;
+    in property <string> icon;
+    in property <float> s: 1;
+    border-radius: Tokens.radius-lg;
+    background: Tokens.color-surface-raised.transparentize(0.25);
+    border-width: 1px;
+    border-color: Tokens.color-stroke;
+    min-height: 72px * root.s;
+    HorizontalLayout {
+        padding: 18px * root.s;
+        spacing: 16px * root.s;
+        if root.icon != "": VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 36px * root.s;
+                height: 36px * root.s;
+                border-radius: Tokens.radius-md;
+                background: Tokens.color-surface-hover;
+                Icon { icon: root.icon; size: 18px * root.s; color: Tokens.color-text-muted; }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Text {
+                text: root.title;
+                font-weight: Tokens.font-weight-semibold;
+                font-size: 14px * root.s;
+                color: Tokens.color-text;
+            }
+            if root.description != "": Text {
+                text: root.description;
+                font-size: 13px * root.s;
+                color: Tokens.color-text-secondary;
+                wrap: word-wrap;
+            }
+        }
+        @children
+    }
+}

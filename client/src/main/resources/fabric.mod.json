@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "vesper",
+  "version": "${version}",
+  "name": "Vesper",
+  "description": "Toprak's private client core: main menu, network quick-join, music widget. Not for distribution.",
+  "authors": ["Toprak"],
+  "license": "All-Rights-Reserved",
+  "environment": "client",
+  "accessWidener": "vesper.accesswidener",
+  "entrypoints": {
+    "client": [
+      { "adapter": "kotlin", "value": "dev.toprak.vesper.Vesper" }
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "1.21.11",
+    "java": ">=21",
+    "fabric-api": "*",
+    "fabric-language-kotlin": ">=1.14.4+kotlin.2.5.0",
+    "polycompose": ">=3.1.5",
+    "oneconfig": ">=1.11.0"
+  },
+  "suggests": {
+    "polyplus": "*"
+  }
+}

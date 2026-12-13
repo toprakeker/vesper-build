@@ -1,0 +1,186 @@
+[
+ {
+  "id": "lekkY0wW",
+  "project_id": "AibBIVmj",
+  "name": "1.11.2",
+  "version_number": "v1.11.2",
+  "version_type": "release",
+  "game_versions": [
+   "1.21.11"
+  ],
+  "loaders": [
+   "fabric"
+  ],
+  "date_published": "2026-12-09T02:15:00.241851Z",
+  "dependencies": [
+   {
+    "version_id": null,
+    "project_id": "eHe8QhtD",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "P7dR8mSH",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "Ha28R6CL",
+    "file_name": null,
+    "dependency_type": "required"
+   }
+  ],
+  "files": [
+   {
+    "hashes": {
+     "sha512": "e585cdd5e7e775fa794f6c2512098ca0c8909aba5f66e1e8d55f0c4ff3e1c05a2e565bb00335f4c79f0f872f30a7f8818afce40c6ed0986113b59d68f4f895a1",
+     "sha1": "6593e7df2964bcf8d57dd016e1c3243cd16eed0f"
+    },
+    "url": "https://cdn.modrinth.com/data/AibBIVmj/versions/lekkY0wW/OneConfig-1.21.11-fabric-1.11.2.jar",
+    "filename": "OneConfig-1.21.11-fabric-1.11.2.jar",
+    "primary": true,
+    "size": 15035251
+   }
+  ]
+ },
+ {
+  "id": "xjaKmAcs",
+  "project_id": "AibBIVmj",
+  "name": "1.11.1",
+  "version_number": "v1.11.1",
+  "version_type": "release",
+  "game_versions": [
+   "1.21.11"
+  ],
+  "loaders": [
+   "fabric"
+  ],
+  "date_published": "2026-12-07T03:06:33.634146Z",
+  "dependencies": [
+   {
+    "version_id": null,
+    "project_id": "Ha28R6CL",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "P7dR8mSH",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "eHe8QhtD",
+    "file_name": null,
+    "dependency_type": "required"
+   }
+  ],
+  "files": [
+   {
+    "hashes": {
+     "sha512": "0668483091e1531a1ade0ca1e4928b14b3ac8a0f96b4930f599972c2d212e933f4f5653fd58f000f491f7b67e4bac1f0cff1dfa77a8914d7041d672f2161b971",
+     "sha1": "a41d4ecbc32c96d50181f976dee922c8fc364a96"
+    },
+    "url": "https://cdn.modrinth.com/data/AibBIVmj/versions/xjaKmAcs/OneConfig-1.21.11-fabric-1.11.1.jar",
+    "filename": "OneConfig-1.21.11-fabric-1.11.1.jar",
+    "primary": true,
+    "size": 15033833
+   }
+  ]
+ },
+ {
+  "id": "LHkUjKP2",
+  "project_id": "AibBIVmj",
+  "name": "1.11.0",
+  "version_number": "v1.11.0",
+  "version_type": "release",
+  "game_versions": [
+   "1.21.11"
+  ],
+  "loaders": [
+   "fabric"
+  ],
+  "date_published": "2026-12-05T16:24:32.648674Z",
+  "dependencies": [
+   {
+    "version_id": null,
+    "project_id": "Ha28R6CL",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "eHe8QhtD",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "P7dR8mSH",
+    "file_name": null,
+    "dependency_type": "required"
+   }
+  ],
+  "files": [
+   {
+    "hashes": {
+     "sha512": "52d3c4ecf2ed8ad136293c986410d7671e7538821392c59dc632ed0e6374016e072ee53b21c3ac206a196404b073386ab4128dc51eaa705b1a7813fc98f2702c",
+     "sha1": "8278fac570bcdf4af87efc07252a32b6d806d2e1"
+    },
+    "url": "https://cdn.modrinth.com/data/AibBIVmj/versions/LHkUjKP2/OneConfig-1.21.11-fabric-1.11.0.jar",
+    "filename": "OneConfig-1.21.11-fabric-1.11.0.jar",
+    "primary": true,
+    "size": 14887711
+   }
+  ]
+ },
+ {
+  "id": "U0BXcWdK",
+  "project_id": "AibBIVmj",
+  "name": "1.10.4",
+  "version_number": "v1.10.4",
+  "version_type": "release",
+  "game_versions": [
+   "1.21.11"
+  ],
+  "loaders": [
+   "fabric"
+  ],
+  "date_published": "2026-12-02T12:30:36.358349Z",
+  "dependencies": [
+   {
+    "version_id": null,
+    "project_id": "eHe8QhtD",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "P7dR8mSH",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "Ha28R6CL",
+    "file_name": null,
+    "dependency_type": "required"
+   }
+  ],
+  "files": [
+   {
+    "hashes": {
+     "sha512": "a033e74b7b67c2443f411a4ecaf2cdcd92b4f4a57a2f13a6b795c5fe7e67bb5ab0ece0ffc5884ca1b5a7f90187576b0cc4732a2583ed598122839a0cc3566eaa",
+     "sha1": "1a75681649bfffe3663bc1aa3a08acee290f084f"
+    },
+    "url": "https://cdn.modrinth.com/data/AibBIVmj/versions/U0BXcWdK/OneConfig-1.21.11-fabric-1.10.4.jar",
+    "filename": "OneConfig-1.21.11-fabric-1.10.4.jar",
+    "primary": true,
+    "size": 14192677
+   }
+  ]
+ }
+]

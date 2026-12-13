@@ -1,0 +1,280 @@
+// Modrinth browser ("Add content") and the install review that shows what the resolver will do.
+
+import { Tokens } from "tokens.slint";
+import { Theme, Launcher } from "state.slint";
+import { Icons, Icon, Glass, SecondaryButton, Skeleton } from "widgets.slint";
+import { TextField, Segmented, Select, GhostButton, AccentButton, IconTile, Badge, Modal, Checkbox, Caps, Spinner } from "controls.slint";
+import { BrowseItem, OptionalData } from "data.slint";
+
+component ResultRow inherits Rectangle {
+    in property <BrowseItem> item;
+    in property <bool> selected;
+    in property <float> s: 1;
+    callback clicked();
+    height: 94px * root.s;
+    border-radius: Tokens.radius-lg;
+    background: root.selected ? Theme.accent-soft : t.has-hover ? Tokens.color-glass-fill-hover : Tokens.color-glass-fill;
+    border-width: 1px;
+    border-color: root.selected ? Theme.accent : Tokens.color-glass-rim;
+    animate background, border-color { duration: Tokens.duration-fast; }
+    accessible-role: list-item;
+    accessible-label: root.item.title;
+    accessible-action-default => { root.clicked(); }
+    t := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    HorizontalLayout {
+        padding: 12px * root.s;
+        spacing: 14px * root.s;
+        VerticalLayout { alignment: center; IconTile { size: 58px * root.s; icon: root.item.icon; has-icon: root.item.has-icon; title: root.item.title; } }
+        VerticalLayout {
+            alignment: center;
+            spacing: 3px * root.s;
+            horizontal-stretch: 1;
+            HorizontalLayout {
+                spacing: 8px * root.s;
+                Text { text: root.item.title; font-weight: Tokens.font-weight-semibold; font-size: 15px * root.s; color: Tokens.color-text; overflow: elide; vertical-alignment: center; }
+                Text { text: @tr("by {}", root.item.author); font-size: 12px * root.s; color: Tokens.color-text-secondary; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                if root.item.installed: VerticalLayout { alignment: center; Badge { s: root.s; text: @tr("Installed"); tint: Tokens.color-success; } }
+            }
+            Text { text: root.item.description; font-size: 12.5px * root.s; color: Tokens.color-text-muted; wrap: word-wrap; overflow: elide; height: 12.5px * root.s * 1.35 * 2; }
+            HorizontalLayout {
+                spacing: 6px * root.s;
+                Icon { icon: Icons.download; size: 13px * root.s; color: Tokens.color-text-secondary; }
+                Text { text: root.item.downloads; font-size: 12px * root.s; color: Tokens.color-text-secondary; }
+                Text { text: "  " + root.item.tags; font-size: 12px * root.s; color: Tokens.color-text-faint; overflow: elide; horizontal-stretch: 1; }
+            }
+        }
+    }
+}
+
+export component BrowserModal inherits Modal {
+    in property <float> s: 1;
+    in property <string> instance-label;
+    open: Launcher.browser-open;
+    panel-width: 1180px * root.s;
+    panel-height: 820px * root.s;
+    dismiss => { Launcher.browser-open = false; }
+
+    property <length> pad: 22px * root.s;
+    property <length> detail-w: 340px * root.s;
+    property <bool> has-selection: Launcher.browse-selected >= 0 && Launcher.browse-selected < Launcher.browse-results.length;
+    property <BrowseItem> sel: root.has-selection ? Launcher.browse-results[Launcher.browse-selected] : { title: "" };
+
+    VerticalLayout {
+        padding: root.pad;
+        spacing: 16px * root.s;
+        HorizontalLayout {
+            spacing: 12px * root.s;
+            VerticalLayout {
+                spacing: 2px;
+                horizontal-stretch: 1;
+                Text { text: @tr("Add content"); font-family: Tokens.font-family-display; font-weight: Tokens.font-weight-bold; font-size: 26px * root.s; color: Tokens.color-text; }
+                Text { text: @tr("From Modrinth, filtered for {}", root.instance-label); font-size: 13px * root.s; color: Tokens.color-text-muted; }
+            }
+            VerticalLayout { alignment: center; GhostButton { s: root.s; icon: Icons.x; accessible-label: @tr("Close"); clicked => { Launcher.browser-open = false; } } }
+        }
+        HorizontalLayout {
+            spacing: 10px * root.s;
+            height: 40px * root.s;
+            TextField {
+                s: root.s;
+                horizontal-stretch: 1;
+                icon: Icons.search;
+                placeholder: @tr("Search Modrinth");
+                text <=> Launcher.browser-query;
+                accepted => { Launcher.browse-page = 0; Launcher.browse-search(); }
+                edited => { Launcher.browse-page = 0; Launcher.browse-search(); }
+            }
+            Segmented {
+                s: root.s;
+                width: 390px * root.s;
+                options: [@tr("Mods"), @tr("Resource packs"), @tr("Shaders")];
+                selected <=> Launcher.browser-kind;
+                changed => { Launcher.browse-page = 0; Launcher.browse-selected = -1; Launcher.browse-search(); }
+            }
+            Select {
+                s: root.s;
+                width: 170px * root.s;
+                options: [@tr("Relevance"), @tr("Downloads"), @tr("Newest"), @tr("Updated")];
+                selected <=> Launcher.browser-sort;
+                changed => { Launcher.browse-page = 0; Launcher.browse-search(); }
+            }
+        }
+        HorizontalLayout {
+            spacing: 16px * root.s;
+            // Results
+            Rectangle {
+                horizontal-stretch: 1;
+                flick := Flickable {
+                    content-height: (Launcher.browse-loading && Launcher.browse-results.length == 0 ? 6 : Launcher.browse-results.length) * 102px * root.s + 64px * root.s;
+                    if Launcher.browse-loading && Launcher.browse-results.length == 0: VerticalLayout {
+                        spacing: 8px * root.s;
+                        y: 0;
+                        height: self.preferred-height;
+                        for k in 6: Rectangle {
+                            height: 86px * root.s;
+                            border-radius: Tokens.radius-lg;
+                            background: Tokens.color-glass-fill;
+                            HorizontalLayout {
+                                padding: 14px * root.s;
+                                spacing: 14px * root.s;
+                                Skeleton { width: 58px * root.s; height: 58px * root.s; border-radius: 14px * root.s; }
+                                VerticalLayout { alignment: center; spacing: 8px * root.s; Skeleton { width: 200px * root.s; height: 14px * root.s; } Skeleton { width: 380px * root.s; height: 11px * root.s; } }
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        spacing: 8px * root.s;
+                        y: 0;
+                        height: self.preferred-height;
+                        alignment: start;
+                        for r[i] in Launcher.browse-results: ResultRow {
+                            s: root.s;
+                            item: r;
+                            selected: i == Launcher.browse-selected;
+                            clicked => { Launcher.browse-select(i); }
+                        }
+                        if Launcher.browse-results.length > 0 && Launcher.browse-results.length < Launcher.browse-total: HorizontalLayout {
+                            alignment: center;
+                            padding-top: 6px;
+                            SecondaryButton {
+                                button-height: 40px * root.s;
+                                font-size: 13px * root.s;
+                                label: Launcher.browse-loading ? @tr("Loading") : @tr("Load more");
+                                clicked => { Launcher.browse-page += 1; Launcher.browse-search(); }
+                            }
+                        }
+                    }
+                    if !Launcher.browse-loading && Launcher.browse-results.length == 0: Text {
+                        y: 40px;
+                        width: flick.width;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                        text: Launcher.browse-error != "" ? Launcher.browse-error : @tr("Nothing found. Try another word.");
+                        font-size: 14px * root.s;
+                        color: Launcher.browse-error != "" ? Tokens.color-warning : Tokens.color-text-muted;
+                    }
+                }
+            }
+            // Detail + version picker
+            Rectangle {
+                width: root.detail-w;
+                border-radius: Tokens.radius-lg;
+                background: Tokens.color-surface-raised.transparentize(0.2);
+                border-width: 1px;
+                border-color: Tokens.color-stroke;
+                if !root.has-selection: VerticalLayout {
+                    alignment: center;
+                    padding: 24px * root.s;
+                    spacing: 12px * root.s;
+                    HorizontalLayout { alignment: center; Icon { icon: Icons.puzzle; size: 36px * root.s; color: Tokens.color-text-faint; } }
+                    Text { text: @tr("Pick something on the left to see its versions."); horizontal-alignment: center; wrap: word-wrap; font-size: 13px * root.s; color: Tokens.color-text-muted; }
+                }
+                if root.has-selection: VerticalLayout {
+                    padding: 18px * root.s;
+                    spacing: 12px * root.s;
+                    HorizontalLayout {
+                        spacing: 12px * root.s;
+                        IconTile { size: 56px * root.s; icon: root.sel.icon; has-icon: root.sel.has-icon; title: root.sel.title; }
+                        VerticalLayout {
+                            alignment: center;
+                            Text { text: root.sel.title; font-family: Tokens.font-family-display; font-weight: Tokens.font-weight-semibold; font-size: 18px * root.s; color: Tokens.color-text; wrap: word-wrap; }
+                            Text { text: @tr("by {}", root.sel.author); font-size: 12px * root.s; color: Tokens.color-text-secondary; }
+                        }
+                    }
+                    Text { text: root.sel.description; font-size: 13px * root.s; color: Tokens.color-text-muted; wrap: word-wrap; }
+                    Caps { s: root.s; text: @tr("VERSION"); }
+                    if Launcher.versions-loading: Skeleton { height: 40px * root.s; border-radius: Tokens.radius-md; }
+                    if !Launcher.versions-loading && Launcher.versions.length > 0: Select {
+                        s: root.s;
+                        options: Launcher.version-labels;
+                        selected <=> Launcher.version-choice;
+                    }
+                    if !Launcher.versions-loading && Launcher.versions.length == 0: Text {
+                        text: @tr("No version for this instance's Minecraft version.");
+                        wrap: word-wrap;
+                        font-size: 13px * root.s;
+                        color: Tokens.color-warning;
+                    }
+                    Rectangle { }
+                    AccentButton {
+                        s: root.s;
+                        icon: root.sel.installed ? Icons.refresh-cw : Icons.download;
+                        label: root.sel.installed ? @tr("Reinstall / change version") : @tr("Install");
+                        enabled: !Launcher.versions-loading && Launcher.versions.length > 0 && !Launcher.busy;
+                        clicked => { Launcher.browse-install(); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component ReviewModal inherits Modal {
+    in property <float> s: 1;
+    open: Launcher.review-open;
+    panel-width: 620px * root.s;
+    panel-height: min(720px * root.s, body.preferred-height + 2 * 22px * root.s);
+    dismiss => { Launcher.review-cancel(); }
+
+    body := VerticalLayout {
+        padding: 22px * root.s;
+        spacing: 14px * root.s;
+        Text { text: Launcher.review-title; font-family: Tokens.font-family-display; font-weight: Tokens.font-weight-bold; font-size: 22px * root.s; color: Tokens.color-text; wrap: word-wrap; }
+        if Launcher.review-loading: HorizontalLayout {
+            spacing: 10px * root.s;
+            Spinner { size: 18px * root.s; }
+            Text { text: @tr("Working out dependencies"); font-size: 13px * root.s; color: Tokens.color-text-muted; vertical-alignment: center; }
+        }
+        if Launcher.review-conflicts.length > 0: Rectangle {
+            border-radius: Tokens.radius-md;
+            background: Tokens.color-danger.transparentize(0.86);
+            border-width: 1px;
+            border-color: Tokens.color-danger.transparentize(0.5);
+            VerticalLayout {
+                padding: 12px * root.s;
+                spacing: 6px * root.s;
+                HorizontalLayout { spacing: 8px; Icon { icon: Icons.circle-x; size: 16px * root.s; color: Tokens.color-danger; } Text { text: @tr("Can't install this combination"); font-weight: Tokens.font-weight-semibold; font-size: 13.5px * root.s; color: Tokens.color-text; } }
+                for c in Launcher.review-conflicts: Text { text: "• " + c; font-size: 12.5px * root.s; color: Tokens.color-text-muted; wrap: word-wrap; }
+            }
+        }
+        if Launcher.review-installs.length > 0: VerticalLayout {
+            spacing: 6px * root.s;
+            Caps { s: root.s; text: @tr("WILL BE INSTALLED"); }
+            for i in Launcher.review-installs: HorizontalLayout {
+                spacing: 8px * root.s;
+                VerticalLayout { alignment: center; Icon { icon: Icons.download; size: 14px * root.s; color: Theme.accent-hover; } }
+                Text { text: i; font-size: 13px * root.s; color: Tokens.color-text; wrap: word-wrap; horizontal-stretch: 1; }
+            }
+        }
+        if Launcher.review-optional.length > 0: VerticalLayout {
+            spacing: 8px * root.s;
+            Caps { s: root.s; text: @tr("OPTIONAL EXTRAS"); }
+            for o[i] in Launcher.review-optional: HorizontalLayout {
+                spacing: 10px * root.s;
+                Checkbox {
+                    label: o.title;
+                    checked: o.checked;
+                    toggled(v) => { Launcher.toggle-optional(i, v); }
+                }
+                Text { text: @tr("{} (suggested by {})", o.title, o.wanted-by); font-size: 13px * root.s; color: Tokens.color-text; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
+            }
+        }
+        if Launcher.review-warnings.length > 0: VerticalLayout {
+            spacing: 4px * root.s;
+            Caps { s: root.s; text: @tr("NOTES"); }
+            for w in Launcher.review-warnings: Text { text: "• " + w; font-size: 12.5px * root.s; color: Tokens.color-warning; wrap: word-wrap; }
+        }
+        HorizontalLayout {
+            spacing: 10px * root.s;
+            alignment: end;
+            SecondaryButton { button-height: 40px * root.s; font-size: 13px * root.s; label: @tr("Cancel"); clicked => { Launcher.review-cancel(); } }
+            AccentButton {
+                s: root.s;
+                icon: Icons.download;
+                label: @tr("Install");
+                enabled: !Launcher.review-loading && Launcher.review-conflicts.length == 0 && Launcher.review-installs.length > 0;
+                clicked => { Launcher.review-confirm(); }
+            }
+        }
+    }
+}

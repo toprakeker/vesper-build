@@ -1,0 +1,166 @@
+[
+ {
+  "id": "fgxpDAZu",
+  "project_id": "mOgUt4GM",
+  "name": "v17.1.0-beta.2 for 1.21.11",
+  "version_number": "17.1.0-beta.2",
+  "version_type": "beta",
+  "game_versions": [
+   "1.21.11"
+  ],
+  "loaders": [
+   "fabric",
+   "quilt"
+  ],
+  "date_published": "2026-12-10T08:22:34.454427Z",
+  "dependencies": [
+   {
+    "version_id": null,
+    "project_id": "P7dR8mSH",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "eXts2L7r",
+    "file_name": null,
+    "dependency_type": "required"
+   }
+  ],
+  "files": [
+   {
+    "hashes": {
+     "sha512": "fe97d4856d27497866da6e5dae9ac426e5b9922426f9e2d8f3e41b651e1fdd932d28c72fcb53b326ce0975e185f31e0912019d8326976f42337cb26f6b23a856",
+     "sha1": "f1231667fbc8407aac21d4310430e1d2cdd0f16b"
+    },
+    "url": "https://cdn.modrinth.com/data/mOgUt4GM/versions/fgxpDAZu/modmenu-17.1.0-beta.2.jar",
+    "filename": "modmenu-17.1.0-beta.2.jar",
+    "primary": true,
+    "size": 957629
+   }
+  ]
+ },
+ {
+  "id": "apQqV0t1",
+  "project_id": "mOgUt4GM",
+  "name": "v17.1.0-beta.1 for 1.21.11",
+  "version_number": "17.1.0-beta.1",
+  "version_type": "beta",
+  "game_versions": [
+   "1.21.11"
+  ],
+  "loaders": [
+   "fabric",
+   "quilt"
+  ],
+  "date_published": "2026-11-30T11:16:17.167157Z",
+  "dependencies": [
+   {
+    "version_id": null,
+    "project_id": "eXts2L7r",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "P7dR8mSH",
+    "file_name": null,
+    "dependency_type": "required"
+   }
+  ],
+  "files": [
+   {
+    "hashes": {
+     "sha1": "7e86de95b50ccdc3ddcb9572c5eedc61e9282e72",
+     "sha512": "fae662b9667b4fe8ce2d514f66fe567f1b06d08c7ba08d7c14b8fc42aea49b6877bef440444387c4271929082edf5d7e3b07633af63bb2816c20fe052bb720e6"
+    },
+    "url": "https://cdn.modrinth.com/data/mOgUt4GM/versions/apQqV0t1/modmenu-17.1.0-beta.1.jar",
+    "filename": "modmenu-17.1.0-beta.1.jar",
+    "primary": true,
+    "size": 955590
+   }
+  ]
+ },
+ {
+  "id": "cLkYaVuL",
+  "project_id": "mOgUt4GM",
+  "name": "v17.0.1 for 1.21.11",
+  "version_number": "17.0.1",
+  "version_type": "release",
+  "game_versions": [
+   "1.21.11"
+  ],
+  "loaders": [
+   "fabric",
+   "quilt"
+  ],
+  "date_published": "2026-09-24T19:10:38.528627Z",
+  "dependencies": [
+   {
+    "version_id": null,
+    "project_id": "P7dR8mSH",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "eXts2L7r",
+    "file_name": null,
+    "dependency_type": "required"
+   }
+  ],
+  "files": [
+   {
+    "hashes": {
+     "sha1": "d5612d70bda58e0179b177ca9990e57471e67d19",
+     "sha512": "cb68cc39c8da66d05a1d2054a0e7b62144881e0cdb5fd681bc4f337b1313fafac394246f4e0aa0c4b6343db9e9750250a00c1bb72689b762da685ce1ccfee51f"
+    },
+    "url": "https://cdn.modrinth.com/data/mOgUt4GM/versions/cLkYaVuL/modmenu-17.0.1.jar",
+    "filename": "modmenu-17.0.1.jar",
+    "primary": true,
+    "size": 960882
+   }
+  ]
+ },
+ {
+  "id": "j2vTurvl",
+  "project_id": "mOgUt4GM",
+  "name": "v17.0.1-beta.1 for 1.21.11",
+  "version_number": "17.0.1-beta.1",
+  "version_type": "beta",
+  "game_versions": [
+   "1.21.11"
+  ],
+  "loaders": [
+   "fabric",
+   "quilt"
+  ],
+  "date_published": "2026-07-09T02:48:13.704315Z",
+  "dependencies": [
+   {
+    "version_id": null,
+    "project_id": "P7dR8mSH",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "eXts2L7r",
+    "file_name": null,
+    "dependency_type": "required"
+   }
+  ],
+  "files": [
+   {
+    "hashes": {
+     "sha1": "3fdcb2b8ec85ebdab1c344f0eec19ddf37512ca1",
+     "sha512": "41dfe92fd56928974635e90579eb08aee056ebfce52b80658e4a12288a57d18ec909107e3f3d1af5eae2f98e55fb16aa929e67f47d8aa5040fc44c548cadf3a2"
+    },
+    "url": "https://cdn.modrinth.com/data/mOgUt4GM/versions/j2vTurvl/modmenu-17.0.1-beta.1.jar",
+    "filename": "modmenu-17.0.1-beta.1.jar",
+    "primary": true,
+    "size": 958351
+   }
+  ]
+ }
+]

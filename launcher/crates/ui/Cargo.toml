@@ -1,0 +1,49 @@
+[package]
+name = "vesper"
+description = "Vesper launcher (native Rust + Slint)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+[[bin]]
+name = "vesper"
+path = "src/main.rs"
+
+[dependencies]
+vesper-core.workspace = true
+vesper-auth.workspace = true
+vesper-mods.workspace = true
+vesper-import.workspace = true
+serde_json.workspace = true
+directories.workspace = true
+zip.workspace = true
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
+arboard = "3"
+slint = { version = "1.19", default-features = false, features = [
+    "std",
+    "compat-1-2",
+    "backend-winit",
+    "renderer-femtovg",
+    "renderer-software",
+    "software-renderer-systemfonts",
+    "accessibility",
+    # Window attributes hook + winit access for the custom title bar (src/window_frame.rs).
+    "unstable-winit-030",
+] }
+png = "0.17"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_System_SystemInformation"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[build-dependencies]
+slint-build = "1.19"
+vesper-tokens.workspace = true
+
+[package.metadata.vesper]
+bundle-id = "dev.vesper.launcher"

@@ -1,0 +1,28 @@
+{
+    "components": [
+        {
+            "cachedName": "LWJGL 3",
+            "uid": "org.lwjgl3",
+            "version": "3.3.3",
+            "dependencyOnly": true
+        },
+        {
+            "cachedName": "Minecraft",
+            "important": true,
+            "uid": "net.minecraft",
+            "version": "1.21.11"
+        },
+        {
+            "cachedName": "Intermediary Mappings",
+            "uid": "net.fabricmc.intermediary",
+            "version": "1.21.11",
+            "dependencyOnly": true
+        },
+        {
+            "cachedName": "Fabric Loader",
+            "uid": "net.fabricmc.fabric-loader",
+            "version": "0.18.4"
+        }
+    ],
+    "formatVersion": 1
+}

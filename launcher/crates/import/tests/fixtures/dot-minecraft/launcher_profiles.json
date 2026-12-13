@@ -1,0 +1,34 @@
+{
+  "profiles": {
+    "a1": {
+      "name": "",
+      "type": "latest-release",
+      "lastVersionId": "latest-release",
+      "lastUsed": "2026-10-01T10:00:00.000Z",
+      "icon": "Grass"
+    },
+    "b2": {
+      "name": "Fabric",
+      "type": "custom",
+      "lastVersionId": "fabric-loader-0.18.4-1.21.11",
+      "gameDir": "fabric-dir",
+      "javaArgs": "-Xmx4G -XX:+UseG1GC",
+      "lastUsed": "2026-12-10T10:00:00.000Z"
+    },
+    "c3": {
+      "name": "OptiFine",
+      "type": "custom",
+      "lastVersionId": "1.19.2-OptiFine_HD_U_H9",
+      "lastUsed": "2025-01-01T10:00:00.000Z"
+    },
+    "d4": {
+      "name": "forge",
+      "type": "custom",
+      "lastVersionId": "1.19.2-forge-43.5.0"
+    }
+  },
+  "settings": {
+    "enableSnapshots": true
+  },
+  "version": 3
+}

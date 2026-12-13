@@ -1,0 +1,21 @@
+Copyright (c) 2026 Toprak Eker. All rights reserved.
+
+The source is published for build transparency only; no permission is granted to use, copy, modify
+or distribute it.
+
+Third-party components
+----------------------
+
+The following third-party files are included under their own licences, which apply to those files
+only (the licence texts ship next to them and with every build):
+
+- Poppins and Inter fonts: SIL Open Font License 1.1
+    launcher/crates/ui/ui/fonts/OFL-Poppins.txt, launcher/crates/ui/ui/fonts/OFL-Inter.txt,
+    client/src/main/resources/assets/vesper/fonts/OFL-Poppins.txt
+- Lucide icons (path data in launcher/crates/ui/ui/icons.slint): ISC License
+    launcher/crates/ui/ui/icons/LICENSE-lucide.txt
+
+PolyCompose and OneConfig (Polyfrost, LGPL-3.0 with Polyfrost's additional terms) are not part of
+this repository: the client build downloads them from Modrinth as compile-only dependencies and does
+not bundle them. Rust crates and Gradle dependencies are fetched at build time under their own
+licences.
