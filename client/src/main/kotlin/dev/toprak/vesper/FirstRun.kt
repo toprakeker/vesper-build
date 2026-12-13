@@ -27,7 +27,12 @@ object FirstRun {
                 if (Files.exists(file)) Files.newBufferedReader(file).use { props.load(it) }
                 if (props.getProperty(KEY) == "true") return@runCatching
                 val opt = mc.options.guiScale()
-                if (opt.get() == 0) {
+                // An instance imported from another launcher carries the player's own options.txt
+                // (the launcher writes vesper-import.json next to the game dir): never override it.
+                val imported = FabricLoader.getInstance().gameDir.toAbsolutePath().parent?.resolve("vesper-import.json")?.let { Files.exists(it) } == true
+                if (imported) {
+                    Vesper.log.info("First run: imported instance, GUI scale {} left as imported", opt.get())
+                } else if (opt.get() == 0) {
                     opt.set(GUI_SCALE)
                     mc.options.save()
                     mc.resizeDisplay()

@@ -87,11 +87,19 @@ internal class WindowsHelper private constructor(private val exe: File) : MediaB
             sampledAt = System.nanoTime(),
             canPrev = o.bool("can_prev"), canNext = o.bool("can_next"), canToggle = o.bool("can_toggle"),
             artId = o.get("art_id")?.takeIf { it.isJsonPrimitive }?.asString,
+            // protocol 2+; an older helper has no can_seek and the bar stays read-only
+            canSeek = o.bool("can_seek") && o.long("duration_ms") > 0,
         )
     }
 
-    override fun command(cmd: MediaCommand): Boolean =
-        request(when (cmd) { MediaCommand.TOGGLE -> "toggle"; MediaCommand.NEXT -> "next"; MediaCommand.PREV -> "prev" }).bool("ok")
+    override fun command(cmd: MediaCommand): Boolean = when (cmd) {
+        MediaCommand.TOGGLE -> request("toggle").bool("ok")
+        MediaCommand.NEXT -> request("next").bool("ok")
+        MediaCommand.PREV -> request("prev").bool("ok")
+        MediaCommand.SEEK -> false
+    }
+
+    override fun seek(ms: Long): Boolean = request("seek ${ms.coerceAtLeast(0)}").bool("ok")
 
     override fun art(artId: String): ByteArray? {
         val o = request("art", 6000)
@@ -136,6 +144,8 @@ internal class Mpris private constructor(private val busctl: String?, private va
     private var identity = ""
     private var listedAt = 0L
     private var lastArtUrl: String? = null
+    private var trackId: String? = null
+    private var lastPosUs = 0L
 
     companion object {
         fun create(): MediaBackend? {
@@ -186,7 +196,9 @@ internal class Mpris private constructor(private val busctl: String?, private va
     private fun pollBusctl(): SystemTrack? {
         choose()
         val name = player ?: return null
-        val props = bus("get-property", name, PATH, PLAYER, "PlaybackStatus", "Metadata", "Position", "CanGoNext", "CanGoPrevious", "CanControl")
+        // a player missing one property fails the whole call: fall back to fewer
+        val props = bus("get-property", name, PATH, PLAYER, "PlaybackStatus", "Metadata", "Position", "CanGoNext", "CanGoPrevious", "CanControl", "CanSeek")
+            ?: bus("get-property", name, PATH, PLAYER, "PlaybackStatus", "Metadata", "Position", "CanGoNext", "CanGoPrevious", "CanControl")
             ?: bus("get-property", name, PATH, PLAYER, "PlaybackStatus", "Metadata")
         if (props == null) { listedAt = 0; player = null; return null }
         val status = props.getOrNull(0)?.asJsonObject?.str("data") ?: ""
@@ -201,6 +213,9 @@ internal class Mpris private constructor(private val busctl: String?, private va
         val canNext = props.getOrNull(3)?.asJsonObject?.get("data")?.asBoolean ?: true
         val canPrev = props.getOrNull(4)?.asJsonObject?.get("data")?.asBoolean ?: true
         val canCtl = props.getOrNull(5)?.asJsonObject?.get("data")?.asBoolean ?: true
+        val canSeek = props.getOrNull(6)?.asJsonObject?.get("data")?.let { runCatching { it.asBoolean }.getOrNull() } ?: false
+        trackId = m("mpris:trackid")?.let { runCatching { it.asString }.getOrNull() }
+        lastPosUs = posUs
         lastArtUrl = text("mpris:artUrl").ifBlank { null }
         val album = text("xesam:album")
         return SystemTrack(
@@ -208,6 +223,7 @@ internal class Mpris private constructor(private val busctl: String?, private va
             playing = status == "Playing", positionMs = posUs / 1000, durationMs = lengthUs / 1000, sampledAt = System.nanoTime(),
             canPrev = canPrev && canCtl, canNext = canNext && canCtl, canToggle = canCtl,
             artId = lastArtUrl?.takeIf { it.startsWith("file://") }?.let { "$name|$it" },
+            canSeek = canSeek && canCtl && lengthUs > 0,
         )
     }
 
@@ -222,18 +238,37 @@ internal class Mpris private constructor(private val busctl: String?, private va
             playing = f[0] == "Playing", positionMs = (f[5].toLongOrNull() ?: 0) / 1000, durationMs = (f[6].toLongOrNull() ?: 0) / 1000,
             sampledAt = System.nanoTime(), canPrev = true, canNext = true, canToggle = true,
             artId = lastArtUrl?.takeIf { it.startsWith("file://") }?.let { "${f[1]}|$it" },
+            // playerctl doesn't expose CanSeek: a known length is the best hint (a refused seek is harmless)
+            canSeek = (f[6].toLongOrNull() ?: 0) > 0,
         )
     }
 
     override fun command(cmd: MediaCommand): Boolean {
         if (busctl != null) {
             val name = player ?: return false
-            val method = when (cmd) { MediaCommand.TOGGLE -> "PlayPause"; MediaCommand.NEXT -> "Next"; MediaCommand.PREV -> "Previous" }
+            val method = when (cmd) { MediaCommand.TOGGLE -> "PlayPause"; MediaCommand.NEXT -> "Next"; MediaCommand.PREV -> "Previous"; MediaCommand.SEEK -> return false }
             listedAt = System.nanoTime() // keep this player selected right after a command
             return Backends.run(busctl, "--user", "call", name, PATH, PLAYER, method) != null
         }
-        val verb = when (cmd) { MediaCommand.TOGGLE -> "play-pause"; MediaCommand.NEXT -> "next"; MediaCommand.PREV -> "previous" }
+        val verb = when (cmd) { MediaCommand.TOGGLE -> "play-pause"; MediaCommand.NEXT -> "next"; MediaCommand.PREV -> "previous"; MediaCommand.SEEK -> return false }
         return Backends.run(playerctl!!, verb) != null
+    }
+
+    /**
+     * MPRIS SetPosition(trackId, µs) when the player names its track (the spec ignores a SetPosition for another
+     * track, so a seek can never jump songs); otherwise a relative Seek(offset µs) from the last polled position.
+     * `--` keeps busctl from reading a negative offset as an option.
+     */
+    override fun seek(ms: Long): Boolean {
+        val us = ms.coerceAtLeast(0) * 1000
+        if (busctl != null) {
+            val name = player ?: return false
+            listedAt = System.nanoTime()
+            val tid = trackId?.takeIf { it.startsWith("/") && it != "/org/mpris/MediaPlayer2/TrackList/NoTrack" }
+            return if (tid != null) Backends.run(busctl, "--user", "--", "call", name, PATH, PLAYER, "SetPosition", "ox", tid, us.toString()) != null
+            else Backends.run(busctl, "--user", "--", "call", name, PATH, PLAYER, "Seek", "x", (us - lastPosUs).toString()) != null
+        }
+        return Backends.run(playerctl!!, "position", String.format(java.util.Locale.ROOT, "%.3f", ms.coerceAtLeast(0) / 1000.0)) != null
     }
 
     /** Local artwork only (file://). http(s) art URLs are skipped: Vesper makes no network calls for media. */
@@ -276,7 +311,7 @@ internal class NowPlayingCli private constructor(private val cli: String) : Medi
     }
 
     override fun command(cmd: MediaCommand): Boolean =
-        Backends.run(cli, when (cmd) { MediaCommand.TOGGLE -> "togglePlayPause"; MediaCommand.NEXT -> "next"; MediaCommand.PREV -> "previous" }) != null
+        Backends.run(cli, when (cmd) { MediaCommand.TOGGLE -> "togglePlayPause"; MediaCommand.NEXT -> "next"; MediaCommand.PREV -> "previous"; MediaCommand.SEEK -> return false }) != null
 
     override fun art(artId: String): ByteArray? =
         Backends.run(cli, "get", "artworkData", timeoutMs = 3000)?.trim()?.takeIf { it.isNotEmpty() && it != "null" }

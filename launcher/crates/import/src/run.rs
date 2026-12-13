@@ -63,12 +63,24 @@ pub fn config_for(plan: &ImportPlan, opts: &ImportOptions, mut base: InstanceCon
     if let Some(m) = s.memory_mb {
         base.memory_mb = m;
     }
+    // The source's own JVM flags replace the launcher defaults; heap flags come from memory_mb and
+    // flags Vesper never passes (UseCompactObjectHeaders) are dropped here already.
+    let jvm: Vec<String> = s
+        .jvm_args
+        .iter()
+        .map(|a| a.trim().to_owned())
+        .filter(|a| !a.is_empty() && !a.starts_with("-Xmx") && !a.starts_with("-Xms"))
+        .filter(|a| !vesper_core::instance::FORBIDDEN_JVM_ARGS.iter().any(|f| a.eq_ignore_ascii_case(f)))
+        .collect();
+    if !jvm.is_empty() {
+        base.jvm_args = jvm;
+    }
     base.onboarded = true;
     base.vesper_client = opts.vesper_client;
     Ok(base)
 }
 
-fn entry_for(m: &crate::scan::ModFile) -> Entry {
+pub(crate) fn entry_for(m: &crate::scan::ModFile) -> Entry {
     let now = vesper_core::now_unix();
     match (&m.state, &m.version) {
         (ModState::Identified, Some(v)) => Entry {
@@ -177,6 +189,9 @@ fn fill(plan: &ImportPlan, opts: &ImportOptions, inst: &Instance, cancel: &Atomi
     }
     manifest.save(&inst.dirs.manifest_file())?;
     meter.report("");
+    if opts.categories.contains(&Category::Options) && game.join("options.txt").is_file() {
+        mark_client_defaults_done(&game);
+    }
 
     let provenance = serde_json::json!({
         "launcher": plan.source.launcher.key(),
@@ -190,6 +205,27 @@ fn fill(plan: &ImportPlan, opts: &ImportOptions, inst: &Instance, cancel: &Atomi
     });
     let _ = std::fs::write(inst.dirs.root.join(PROVENANCE_FILE), serde_json::to_vec_pretty(&provenance).unwrap_or_default());
     Ok((meter.files, meter.done, linked, warnings))
+}
+
+/// The Vesper client mod applies one-time defaults (GUI scale 3 when options.txt says Auto) unless
+/// `config/vesper-state.properties` says they ran. Imported options are the player's own choice, so
+/// the flag is set. A `config/` linked to another launcher is never written into.
+pub const CLIENT_STATE_FILE: &str = "config/vesper-state.properties";
+
+pub(crate) fn mark_client_defaults_done(game: &Path) {
+    let cfg = game.join("config");
+    if fsutil::is_link(&cfg) {
+        return;
+    }
+    let path = game.join(CLIENT_STATE_FILE);
+    let old = std::fs::read_to_string(&path).unwrap_or_default();
+    if old.lines().any(|l| l.trim().replace(' ', "") == "defaultsApplied=true") {
+        return;
+    }
+    let mut text: String = old.lines().filter(|l| !l.trim_start().starts_with("defaultsApplied")).map(|l| format!("{l}\n")).collect();
+    text.push_str("defaultsApplied=true\n");
+    let _ = std::fs::create_dir_all(&cfg);
+    let _ = std::fs::write(&path, text);
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]

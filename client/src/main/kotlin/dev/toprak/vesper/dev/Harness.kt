@@ -119,6 +119,7 @@ object Harness {
         lastFrame = now
     }
 
+    private var seekLogged = false
     private var worldAt = 0L
     private var promptSince = 0L
     private fun xy(r: Rect) = "${r.center.x.toInt()} ${r.center.y.toInt()}"
@@ -182,8 +183,25 @@ object Harness {
             }
             "music-system-shot" -> if (seen("shot-music-system") || since() > 60_000) {
                 Vesper.log.info("[harness] system media after click: {}", SystemMedia.track)
-                go("world")
+                go("music-seek")
             }
+            // seek bar: click at 25 %, then drag from 25 % to 75 % (real X11 input); the script shoots hover + after
+            "music-seek" -> if (since() > 1500) {
+                val r = cards["music-bar"]; val t = SystemMedia.track
+                Vesper.log.info("[harness] seek bar: {} canSeek={} pos={} dur={}", r, t?.canSeek, t?.positionAt(), t?.durationMs)
+                write("ready-music-seek", if (r != null && t?.canSeek == true) {
+                    val y = r.center.y.toInt(); val x1 = (r.left + r.width * 0.25f).toInt(); val x2 = (r.left + r.width * 0.75f).toInt()
+                    "$x1 $y $x2\n"
+                } else "-1 -1 -1\n")
+                go("music-seek-shot")
+            }
+            "music-seek-shot" -> if (seen("shot-music-seek-click")) {
+                if (!seekLogged) { seekLogged = true; Vesper.log.info("[harness] after seek click: pos={} of {}", SystemMedia.track?.positionAt(), SystemMedia.track?.durationMs) }
+                if (seen("shot-music-seek")) {
+                    Vesper.log.info("[harness] after seek drag: pos={} of {}", SystemMedia.track?.positionAt(), SystemMedia.track?.durationMs)
+                    go("world")
+                }
+            } else if (since() > 60_000) go("world")
             // ---- pause menu: a flat singleplayer world, made here without any UI
             "world" -> {
                 runCatching {

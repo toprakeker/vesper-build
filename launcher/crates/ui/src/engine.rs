@@ -109,7 +109,11 @@ impl Engine {
             }
         }
         let manifest = apply::sync_folder(&api, &inst.dirs, &manifest_path).map_err(|e| e.to_string())?;
-        let mut requests: Vec<Request> = TEMPLATE.iter().map(|s| Request::project(s)).collect();
+        // Template projects already present as jars (managed or local, e.g. from an import) are not
+        // asked for again: their mod ids equal the slugs, and a second copy would crash Fabric.
+        let on_disk = apply::installed_mod_infos(&inst.dirs, &HashSet::new());
+        let has_mod = |id: &str| on_disk.iter().any(|m| m.id == id || m.provides.iter().any(|p| p == id));
+        let mut requests: Vec<Request> = TEMPLATE.iter().filter(|s| !has_mod(s)).map(|s| Request::project(s)).collect();
         requests.extend(extra.iter().cloned());
         // Whatever the Vesper jar's fabric.mod.json requires (e.g. OneConfig), mapped to Modrinth.
         if let Some(vesper) = manifest.entries.iter().find(|e| e.source == Source::Vesper) {
@@ -122,7 +126,15 @@ impl Engine {
                 }
             }
         }
-        let plan = resolve::resolve(&api, &target, &manifest, &requests, &HashSet::new()).map_err(|e| e.to_string())?;
+        let mut plan = resolve::resolve(&api, &target, &manifest, &requests, &HashSet::new()).map_err(|e| e.to_string())?;
+        // An imported instance keeps the versions it came with: the template only adds what is missing.
+        if inst.dirs.root.join(vesper_import::run::PROVENANCE_FILE).is_file() {
+            let before = plan.installs.len();
+            plan.installs.retain(|p| p.replaces.is_none());
+            if plan.installs.len() != before {
+                notes.push(format!("{} update(s) of imported mods left out", before - plan.installs.len()));
+            }
+        }
         Ok((plan, notes))
     }
 

@@ -39,6 +39,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,6 +72,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import dev.toprak.vesper.media.MediaCommand
+import dev.toprak.vesper.media.Seek
 import dev.toprak.vesper.media.SystemMedia
 import dev.toprak.vesper.media.SystemTrack
 import kotlinx.coroutines.delay
@@ -155,7 +163,7 @@ internal fun MusicWidget(mc: Minecraft, compact: Boolean, width: Dp, p: Float, r
         Spacer(Modifier.height(if (compact) 8.dp else 10.dp))
         // progress line with the transport at its end: previous / play-pause / next
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { Progress(elapsed, duration, playing, compact) }
+            Box(Modifier.weight(1f)) { Progress(sys, elapsed, compact, reduced) }
             Spacer(Modifier.width(if (compact) S.sm else S.md))
             TransportButton(Icons.prevSolid, "Previous", compact, enabled = sys.canPrev) { SystemMedia.send(MediaCommand.PREV) }
             PlayPauseButton(playing, compact, enabled = sys.canToggle) { SystemMedia.send(MediaCommand.TOGGLE) }
@@ -248,18 +256,114 @@ private fun TransportButton(icon: LineIcon, label: String, compact: Boolean, ena
     ) { Icon(icon, lerpColor(C.textMuted, C.text, lit), if (compact) 13.dp else 15.dp, filled = true) }
 }
 
+/**
+ * Elapsed / bar / length. The fill is drawn from the track's own clock every frame while playing (no stepping
+ * between polls). When the player accepts seeks the bar takes a click or a drag (the fill follows the pointer, the
+ * player gets the spot on release), shows a thumb and a time bubble on hover, and Left/Right step 5 s when focused.
+ * Otherwise it is read-only.
+ */
 @Composable
-private fun Progress(elapsed: Long, duration: Long, playing: Boolean, compact: Boolean) {
-    val frac = if (duration > 0) (elapsed.toFloat() / duration).coerceIn(0f, 1f) else 0f
-    val shown by animateFloatAsState(frac, tween(260))
+private fun Progress(sys: SystemTrack, elapsed: Long, compact: Boolean, reduced: Boolean) {
+    val duration = sys.durationMs
     val known = duration > 0
+    val seekable = known && sys.canSeek
+    val playing = sys.playing
+    // per-frame clock, read only in the draw lambda: redraws the bar without recomposing the card
+    var frameNow by remember { mutableLongStateOf(System.nanoTime()) }
+    if (playing && !reduced) LaunchedEffect(Unit) { while (true) withFrameNanos { frameNow = System.nanoTime() } }
+
+    var barWidth by remember { mutableStateOf(0f) }
+    var hoverX by remember { mutableStateOf<Float?>(null) }
+    var dragFrac by remember { mutableStateOf<Float?>(null) }
+    val src = remember { MutableInteractionSource() }
+    val focused by src.collectIsFocusedAsState()
+    val active = seekable && (hoverX != null || dragFrac != null || focused)
+    val grow by animateFloatAsState(if (active) 1f else 0f, M.hover())
+    val density = LocalDensity.current.density
+
     Row(verticalAlignment = Alignment.CenterVertically) {
         val ts = textStyle(if (compact) 10.sp else 11.sp, C.textMuted, FontWeight.Medium, tabular = true)
-        BasicText(if (known || elapsed > 0) clock(elapsed) else "–:––", Modifier.widthIn(min = 30.dp), style = ts)
+        val drag = dragFrac
+        val leftTime = if (drag != null) Seek.target(drag, duration) else elapsed
+        BasicText(
+            if (known || elapsed > 0) clock(leftTime) else "–:––", Modifier.widthIn(min = 30.dp),
+            style = if (drag != null) ts.copy(color = C.text) else ts,
+        )
         Spacer(Modifier.width(S.sm))
-        Box(Modifier.weight(1f).height(4.dp).background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(50))) {
-            if (known) Box(Modifier.fillMaxHeight().fillMaxWidth(shown).background(
-                Brush.horizontalGradient(listOf(C.accentHover, if (playing) C.text else C.textMuted)), RoundedCornerShape(50)))
+        Box(
+            Modifier.weight(1f).height(16.dp)
+                .onGloballyPositioned { barWidth = it.size.width.toFloat(); if (seekable) Harness.cardBounds("music-bar", it.boundsInRoot(), density) }
+                .then(if (!seekable) Modifier else Modifier
+                    .focusable(interactionSource = src)
+                    .onKeyEvent { e ->
+                        if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
+                        val step = when (e.key) { Key.DirectionLeft -> -5000L; Key.DirectionRight -> 5000L; else -> return@onKeyEvent false }
+                        SystemMedia.seek((sys.positionAt() + step).coerceIn(0L, duration)); true
+                    }
+                    .pointerInput(sys.title, duration) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val e = awaitPointerEvent()
+                                hoverX = when (e.type) {
+                                    PointerEventType.Exit -> null
+                                    else -> e.changes.firstOrNull()?.position?.x
+                                }
+                            }
+                        }
+                    }
+                    .pointerInput(sys.title, duration) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown()
+                            down.consume()
+                            dragFrac = Seek.fraction(down.position.x, size.width.toFloat())
+                            while (true) {
+                                val ev = awaitPointerEvent()
+                                val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!c.pressed) break
+                                dragFrac = Seek.fraction(c.position.x, size.width.toFloat())
+                                hoverX = c.position.x
+                                c.consume()
+                            }
+                            dragFrac?.let { SystemMedia.seek(Seek.target(it, duration)) }
+                            dragFrac = null
+                        }
+                    }),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Canvas(Modifier.fillMaxWidth().height(16.dp)) {
+                val h = (4f + 2f * grow) * density
+                val y = (size.height - h) / 2f
+                val r = CornerRadius(h / 2f, h / 2f)
+                drawRoundRect(Color.White.copy(alpha = 0.12f + 0.06f * grow), Offset(0f, y), Size(size.width, h), r)
+                if (known) {
+                    val f = dragFrac ?: (sys.positionAt(if (playing && !reduced) frameNow else System.nanoTime()).toFloat() / duration).coerceIn(0f, 1f)
+                    val w = size.width * f
+                    if (w > 0.5f) drawRoundRect(Brush.horizontalGradient(listOf(C.accentHover, if (playing) C.text else C.textMuted), 0f, w.coerceAtLeast(1f)),
+                        Offset(0f, y), Size(w, h), r)
+                    if (seekable && grow > 0.01f) {
+                        // hover preview: a faint fill up to the pointer
+                        hoverX?.takeIf { dragFrac == null }?.let { hx -> if (hx > w) drawRoundRect(Color.White.copy(alpha = 0.10f * grow), Offset(w, y), Size((hx - w).coerceAtMost(size.width - w), h), r) }
+                        drawCircle(Color.White.copy(alpha = grow), radius = (3f + 3f * grow) * density, center = Offset(w.coerceIn(0f, size.width), size.height / 2f))
+                    }
+                }
+                if (focused) drawRoundRect(C.focus, Offset(0f, 0f), Size(size.width, size.height), CornerRadius(size.height / 2f, size.height / 2f),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.5f * density))
+            }
+            // time bubble over the pointer (or the drag)
+            val bx = dragFrac?.let { it * barWidth } ?: hoverX
+            if (seekable && bx != null) {
+                var bubbleW by remember { mutableStateOf(0) }
+                val target = Seek.target(Seek.fraction(bx, barWidth), duration)
+                Box(
+                    Modifier
+                        .onGloballyPositioned { bubbleW = it.size.width }
+                        .offset { IntOffset((bx - bubbleW / 2f).toInt().coerceIn(0, (barWidth - bubbleW).toInt().coerceAtLeast(0)), (-22 * density).toInt()) }
+                        .wrapContentSize(unbounded = true)
+                        .background(C.bgDeep.copy(alpha = 0.92f), RoundedCornerShape(6.dp))
+                        .border(1.dp, C.rim, RoundedCornerShape(6.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                ) { BasicText(clock(target), style = ts.copy(color = C.text)) }
+            }
         }
         Spacer(Modifier.width(S.sm))
         BasicText(if (known) clock(duration) else "–:––", style = ts.copy(textAlign = androidx.compose.ui.text.style.TextAlign.End), modifier = Modifier.widthIn(min = 30.dp))

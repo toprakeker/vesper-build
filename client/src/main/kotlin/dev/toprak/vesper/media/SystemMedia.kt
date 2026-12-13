@@ -34,6 +34,8 @@ data class SystemTrack(
     val canNext: Boolean,
     val canToggle: Boolean,
     val artId: String?,
+    /** The player accepts a new position (the bar is seekable); false = the bar is read-only. */
+    val canSeek: Boolean = false,
 ) {
     fun positionAt(now: Long = System.nanoTime()): Long {
         val p = if (playing) positionMs + (now - sampledAt) / 1_000_000 else positionMs
@@ -42,10 +44,12 @@ data class SystemTrack(
 
     /** Same song, ignoring the moving position. */
     fun sameAs(o: SystemTrack?) = o != null && app == o.app && title == o.title && artist == o.artist && album == o.album &&
-        playing == o.playing && durationMs == o.durationMs && canPrev == o.canPrev && canNext == o.canNext && artId == o.artId
+        playing == o.playing && durationMs == o.durationMs && canPrev == o.canPrev && canNext == o.canNext && artId == o.artId &&
+        canSeek == o.canSeek
 }
 
-enum class MediaCommand { TOGGLE, NEXT, PREV }
+/** SEEK carries no target: the newest one waits in [SystemMedia]'s pending slot (a drag sends many, one counts). */
+enum class MediaCommand { TOGGLE, NEXT, PREV, SEEK }
 
 /** A platform source of "now playing". All calls happen on the poller thread and may block it (never the game). */
 internal interface MediaBackend {
@@ -53,6 +57,8 @@ internal interface MediaBackend {
     /** null = nothing playing. Throws when the backend itself broke (the poller backs off). */
     fun poll(): SystemTrack?
     fun command(cmd: MediaCommand): Boolean
+    /** Moves the playback position to [ms] from the start of the track. */
+    fun seek(ms: Long): Boolean = false
     /** Artwork bytes for [artId] (local only: no network, ever). */
     fun art(artId: String): ByteArray?
     fun close()
@@ -73,6 +79,9 @@ object SystemMedia {
         private set
 
     private val commands = LinkedBlockingQueue<MediaCommand>()
+    private val pendingSeek = java.util.concurrent.atomic.AtomicLong(-1)
+    /** Target + System.nanoTime() of the last seek: polls that still report the old spot are overruled briefly. */
+    private var seekGuard: Pair<Long, Long>? = null
     private val running = AtomicBoolean(false)
     private var thread: Thread? = null
     @Volatile private var backend: MediaBackend? = null
@@ -88,11 +97,30 @@ object SystemMedia {
 
     fun send(cmd: MediaCommand) { if (running.get()) commands.offer(cmd) }
 
+    /**
+     * Seeks the current track (client thread). The bar shows the target at once; the player gets it from the
+     * poller thread, and for [Seek.GUARD_MS] a poll that still reports the old position is overruled ([Seek.reconcile]).
+     */
+    fun seek(ms: Long) {
+        val t = track ?: return
+        if (!t.canSeek || !running.get()) return
+        val target = if (t.durationMs > 0) ms.coerceIn(0, t.durationMs) else ms.coerceAtLeast(0)
+        val now = System.nanoTime()
+        track = t.copy(positionMs = target, sampledAt = now)
+        seekGuard = target to now
+        pendingSeek.set(target)
+        commands.offer(MediaCommand.SEEK)
+    }
+
     fun shutdown() { stop(); backend?.let { b -> MediaThread.submit { b.close() } }; backend = null }
 
     private fun publish(t: SystemTrack?) {
         val mc = Minecraft.getInstance()
-        mc.execute { if (t != track) track = t }
+        mc.execute {
+            val (shown, hold) = Seek.reconcile(t, seekGuard, System.nanoTime())
+            if (!hold) seekGuard = null
+            if (shown != track) track = shown
+        }
     }
 
     private fun loop() {
@@ -110,7 +138,11 @@ object SystemMedia {
                 val cmd = commands.poll(if (failures == 0) 1000L else (1000L shl failures.coerceAtMost(5)), TimeUnit.MILLISECONDS)
                 if (!running.get()) break
                 if (cmd != null) {
-                    b.command(cmd)
+                    if (cmd == MediaCommand.SEEK) {
+                        commands.removeIf { it == MediaCommand.SEEK }
+                        val ms = pendingSeek.getAndSet(-1)
+                        if (ms >= 0 && !b.seek(ms)) Vesper.log.info("System media ({}): seek to {} ms was refused", b.name, ms)
+                    } else b.command(cmd)
                     Thread.sleep(180) // let the player apply it before re-reading
                 }
                 val t = b.poll()

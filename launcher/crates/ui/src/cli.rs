@@ -6,7 +6,16 @@
 //! vesper --list-instances
 //! vesper --detect-launchers
 //! vesper --import-dry-run PATH [--offline]
+//! vesper --import PATH (--into INSTANCE | --name NEW) [--with-worlds] [--with-screenshots]
+//!        [--with-mod-data] [--all] [--link|--copy] [--no-vesper] [--yes]
+//! vesper --instance INSTANCE [--launch] [--exit-after-title] [--offline PLAYER] [--timeout SECS]
 //! ```
+//!
+//! `--import` without `--yes` prints the plan only. `--into` merges into an existing instance (by
+//! folder id or unique name) after zipping it to `<data>/backups/` (rules: `vesper_import::merge`);
+//! `--name` makes a new one. Both add the Vesper client mod and what it needs, deduped against the
+//! imported jars. `--instance` launches an existing instance (client jar refreshed first) and
+//! never deletes it.
 //!
 //! `--import-dry-run` reads an instance of another launcher (or a launcher's data folder) and prints
 //! what an import would bring over: counts and sizes only, nothing is written anywhere. `--offline`
@@ -30,7 +39,7 @@ use vesper_core::settings::Settings;
 use vesper_mods::resolve::Request;
 
 pub fn wants_cli(args: &[String]) -> bool {
-    args.iter().any(|a| matches!(a.as_str(), "--create-instance" | "--list-instances" | "--version" | "--detect-launchers" | "--import-dry-run"))
+    args.iter().any(|a| matches!(a.as_str(), "--create-instance" | "--list-instances" | "--version" | "--detect-launchers" | "--import-dry-run" | "--import" | "--instance"))
 }
 
 fn value(args: &[String], flag: &str) -> Option<String> {
@@ -114,6 +123,35 @@ pub fn run(args: &[String]) -> i32 {
         return import_dry_run(&out, &engine, std::path::Path::new(&path), args.iter().any(|a| a == "--offline"));
     }
 
+    if let Some(src) = value(args, "--import") {
+        return import_cmd(&out, &engine, &settings, std::path::Path::new(&src), args);
+    }
+    if let Some(id) = value(args, "--instance") {
+        let started = Instant::now();
+        let timeout = Duration::from_secs(value(args, "--timeout").and_then(|v| v.parse().ok()).unwrap_or(900));
+        let mut inst = match find_instance(&engine, &id) {
+            Ok(i) => i,
+            Err(e) => {
+                out.line(&format!("FAIL {e}"));
+                return 2;
+            }
+        };
+        out.line(&format!("STEP instance {} ({}) at {}", inst.id, inst.config.name, inst.dirs.root.display()));
+        if let Some(note) = Engine::ensure_client_current(&inst) {
+            out.line(&format!("NOTE {note}"));
+        }
+        report_mods(&out, &inst);
+        if !args.iter().any(|a| a == "--launch") {
+            return 0;
+        }
+        let code = launch_and_wait(&out, &engine, &settings, &mut inst, args, started, timeout).unwrap_or_else(|e| {
+            out.line(&format!("FAIL {e}"));
+            1
+        });
+        out.line(&format!("DONE code {code} in {:.1}s", started.elapsed().as_secs_f32()));
+        return code;
+    }
+
     let Some(name) = value(args, "--create-instance") else { return 2 };
     let started = Instant::now();
     let timeout = Duration::from_secs(value(args, "--timeout").and_then(|v| v.parse().ok()).unwrap_or(900));
@@ -171,94 +209,7 @@ pub fn run(args: &[String]) -> i32 {
         if !args.iter().any(|a| a == "--launch") {
             return Ok(0);
         }
-        let last = Mutex::new((Step::Metadata, 0u32));
-        let prepared = engine.prepare(&mut inst, &cancel, &|step, p| {
-            let pct = (overall_fraction(step, &p) * 100.0) as u32;
-            if let Ok(mut l) = last.lock() {
-                if l.0 != step || pct >= l.1 + 10 {
-                    *l = (step, pct);
-                    out.line(&format!("PROGRESS {pct}% {} {}/{}", step_key(step), p.done_files, p.total_files));
-                }
-            }
-        })?;
-        out.line(&format!("STEP game installed ({}), java {}", prepared.version.id, prepared.java.display()));
-
-        let (auth, token_for_redaction) = match value(args, "--offline") {
-            Some(player) => {
-                out.line(&format!("STEP offline account {player}"));
-                (engine::offline_auth(&player), None)
-            }
-            None => {
-                let acc = engine::account_for_play(settings.auto_refresh_login, &|s| out.line(&format!("LOGIN {s:?}")))?;
-                out.line(&format!("STEP account {} (login valid {} min)", acc.username, (acc.expires_at - vesper_core::now_unix()) / 60));
-                let t = vesper_core::secret::AccessToken::new(acc.access_token.expose().to_owned());
-                (acc.into_launch_auth(), Some(t))
-            }
-        };
-        let cmd = engine.launch_command(&inst, &prepared, auth, None)?;
-        out.line(&format!("STEP launch {cmd}"));
-        let (tx, rx) = mpsc::channel::<GameEvent>();
-        let tx = Mutex::new(tx);
-        let game_log = engine::game_log_path(&engine.dirs, &inst);
-        let redactor = Redactor::new(token_for_redaction.as_ref());
-        let handle = vesper_core::run::spawn(cmd.to_command(), &game_log, redactor, Arc::new(move |e| {
-            if let Ok(t) = tx.lock() {
-                let _ = t.send(e);
-            }
-        }))
-        .map_err(|e| e.to_string())?;
-        out.line(&format!("STEP game pid {} log {}", handle.pid, game_log.display()));
-        let exit_after_title = args.iter().any(|a| a == "--exit-after-title");
-        let mut tail: Vec<String> = Vec::new();
-        let mut title_at = None;
-        loop {
-            let left = timeout.saturating_sub(started.elapsed());
-            if left.is_zero() {
-                handle.kill();
-                out.line("FAIL timeout waiting for the title screen");
-                for l in &tail {
-                    out.line(&format!("  | {l}"));
-                }
-                return Ok(1);
-            }
-            match rx.recv_timeout(left.min(Duration::from_secs(5))) {
-                Ok(GameEvent::Line(l)) => {
-                    if l.contains("ERROR") || l.contains("Exception") || l.contains("Loading Minecraft") || l.contains("Fabric Loader") {
-                        out.line(&format!("GAME {l}"));
-                    }
-                    tail.push(l);
-                    if tail.len() > 40 {
-                        tail.remove(0);
-                    }
-                }
-                Ok(GameEvent::TitleScreen) => {
-                    title_at = Some(started.elapsed());
-                    out.line(&format!("TITLE_SCREEN_REACHED after {:.1}s", started.elapsed().as_secs_f32()));
-                    if exit_after_title {
-                        std::thread::sleep(Duration::from_secs(3));
-                        handle.kill();
-                    }
-                }
-                Ok(GameEvent::Exited { code, killed }) => {
-                    out.line(&format!("STEP game exited code {code:?} killed {killed}"));
-                    if title_at.is_some() {
-                        return Ok(0);
-                    }
-                    out.line("FAIL the game exited before the title screen; last lines:");
-                    for l in &tail {
-                        out.line(&format!("  | {l}"));
-                    }
-                    let crash = vesper_core::crash::newest_report(&inst.dirs.crash_reports(), vesper_core::now_unix() - 3600)
-                        .and_then(|p| std::fs::read_to_string(p).ok())
-                        .unwrap_or_else(|| tail.join("\n"));
-                    let summary = vesper_core::crash::analyze(&crash);
-                    out.line(&format!("CRASH {} · culprit {:?} · {}", summary.headline, summary.culprit, summary.evidence));
-                    return Ok(1);
-                }
-                Err(mpsc::RecvTimeoutError::Timeout) => {}
-                Err(mpsc::RecvTimeoutError::Disconnected) => return Ok(1),
-            }
-        }
+        launch_and_wait(&out, &engine, &settings, &mut inst, args, started, timeout)
     })();
     let code = match code {
         Ok(c) => c,
@@ -361,5 +312,329 @@ fn import_dry_run(out: &Out, engine: &Engine, path: &std::path::Path, offline: b
         plan.copy_bytes(&all, true) as f64 / 1_048_576.0
     ));
     out.line(&format!("DONE code 0 in {:.1}s (dry run: nothing written)", started.elapsed().as_secs_f32()));
+    0
+}
+
+/// Installs the game for `inst`, launches it (Modrinth App login or `--offline NAME`), waits for the
+/// title screen; with `--exit-after-title` closes it 3 s later. 0 = title screen reached.
+fn launch_and_wait(out: &Out, engine: &Engine, settings: &Settings, inst: &mut vesper_core::instance::Instance, args: &[String], started: Instant, timeout: Duration) -> Result<i32, String> {
+    let cancel = AtomicBool::new(false);
+    let last = Mutex::new((Step::Metadata, 0u32));
+    let prepared = engine.prepare(inst, &cancel, &|step, p| {
+        let pct = (overall_fraction(step, &p) * 100.0) as u32;
+        if let Ok(mut l) = last.lock() {
+            if l.0 != step || pct >= l.1 + 10 {
+                *l = (step, pct);
+                out.line(&format!("PROGRESS {pct}% {} {}/{}", step_key(step), p.done_files, p.total_files));
+            }
+        }
+    })?;
+    out.line(&format!("STEP game installed ({}), java {}", prepared.version.id, prepared.java.display()));
+
+    let (auth, token_for_redaction) = match value(args, "--offline") {
+        Some(player) => {
+            out.line(&format!("STEP offline account {player}"));
+            (engine::offline_auth(&player), None)
+        }
+        None => {
+            let acc = engine::account_for_play(settings.auto_refresh_login, &|s| out.line(&format!("LOGIN {s:?}")))?;
+            out.line(&format!("STEP account {} (login valid {} min)", acc.username, (acc.expires_at - vesper_core::now_unix()) / 60));
+            let t = vesper_core::secret::AccessToken::new(acc.access_token.expose().to_owned());
+            (acc.into_launch_auth(), Some(t))
+        }
+    };
+    let cmd = engine.launch_command(inst, &prepared, auth, None)?;
+    out.line(&format!("STEP launch {cmd}"));
+    let (tx, rx) = mpsc::channel::<GameEvent>();
+    let tx = Mutex::new(tx);
+    let game_log = engine::game_log_path(&engine.dirs, inst);
+    let redactor = Redactor::new(token_for_redaction.as_ref());
+    let handle = vesper_core::run::spawn(cmd.to_command(), &game_log, redactor, Arc::new(move |e| {
+        if let Ok(t) = tx.lock() {
+            let _ = t.send(e);
+        }
+    }))
+    .map_err(|e| e.to_string())?;
+    out.line(&format!("STEP game pid {} log {}", handle.pid, game_log.display()));
+    let exit_after_title = args.iter().any(|a| a == "--exit-after-title");
+    let mut tail: Vec<String> = Vec::new();
+    let mut title_at = None;
+    loop {
+        let left = timeout.saturating_sub(started.elapsed());
+        if left.is_zero() {
+            handle.kill();
+            out.line("FAIL timeout waiting for the title screen");
+            for l in &tail {
+                out.line(&format!("  | {l}"));
+            }
+            return Ok(1);
+        }
+        match rx.recv_timeout(left.min(Duration::from_secs(5))) {
+            Ok(GameEvent::Line(l)) => {
+                if l.contains("ERROR") || l.contains("Exception") || l.contains("Loading Minecraft") || l.contains("Fabric Loader") || (l.contains("Loading ") && l.contains(" mods")) || l.contains("Vesper") || l.contains("GUI scale") {
+                    out.line(&format!("GAME {l}"));
+                }
+                tail.push(l);
+                if tail.len() > 40 {
+                    tail.remove(0);
+                }
+            }
+            Ok(GameEvent::TitleScreen) => {
+                title_at = Some(started.elapsed());
+                out.line(&format!("TITLE_SCREEN_REACHED after {:.1}s", started.elapsed().as_secs_f32()));
+                if exit_after_title {
+                    std::thread::sleep(Duration::from_secs(3));
+                    handle.kill();
+                }
+            }
+            Ok(GameEvent::Exited { code, killed }) => {
+                out.line(&format!("STEP game exited code {code:?} killed {killed}"));
+                if title_at.is_some() {
+                    return Ok(0);
+                }
+                out.line("FAIL the game exited before the title screen; last lines:");
+                for l in &tail {
+                    out.line(&format!("  | {l}"));
+                }
+                let crash = vesper_core::crash::newest_report(&inst.dirs.crash_reports(), vesper_core::now_unix() - 3600)
+                    .and_then(|p| std::fs::read_to_string(p).ok())
+                    .unwrap_or_else(|| tail.join("\n"));
+                let summary = vesper_core::crash::analyze(&crash);
+                out.line(&format!("CRASH {} · culprit {:?} · {}", summary.headline, summary.culprit, summary.evidence));
+                return Ok(1);
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+            Err(mpsc::RecvTimeoutError::Disconnected) => return Ok(1),
+        }
+    }
+}
+
+/// An instance by folder id, else by its unique display name.
+fn find_instance(engine: &Engine, key: &str) -> Result<vesper_core::instance::Instance, String> {
+    let store = engine.store();
+    if let Ok(i) = store.load(key) {
+        return Ok(i);
+    }
+    let by_name: Vec<_> = store.list().into_iter().filter(|i| i.config.name.eq_ignore_ascii_case(key)).collect();
+    match by_name.len() {
+        1 => Ok(by_name.into_iter().next().expect("one")),
+        0 => Err(format!("no instance with id or name \"{key}\"")),
+        _ => Err(format!(
+            "{} instances are named \"{key}\" ({}); pass the folder id",
+            by_name.len(),
+            by_name.iter().map(|i| i.id.as_str()).collect::<Vec<_>>().join(", ")
+        )),
+    }
+}
+
+/// `MODS enabled N disabled N vesper-jars N` + one line per Vesper jar.
+fn report_mods(out: &Out, inst: &vesper_core::instance::Instance) {
+    let names: Vec<String> = std::fs::read_dir(inst.dirs.mods())
+        .map(|rd| rd.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect())
+        .unwrap_or_default();
+    let enabled = names.iter().filter(|n| n.to_lowercase().ends_with(".jar")).count();
+    let disabled = names.iter().filter(|n| n.to_lowercase().ends_with(".jar.disabled")).count();
+    let vesper: Vec<&String> = names.iter().filter(|n| n.to_lowercase().starts_with("vesper-") && n.to_lowercase().ends_with(".jar")).collect();
+    let m = vesper_mods::manifest::Manifest::load(&inst.dirs.manifest_file());
+    let managed = m.entries.iter().filter(|e| e.kind == vesper_mods::ContentKind::Mod && e.source == vesper_mods::manifest::Source::Modrinth).count();
+    out.line(&format!("MODS enabled {enabled} disabled {disabled} managed {managed} vesper-jars {}", vesper.len()));
+    for v in vesper {
+        out.line(&format!("  VESPER {v}"));
+    }
+}
+
+/// `--import SRC (--into INSTANCE | --name NEW) [--with-worlds] [--with-screenshots] [--with-mod-data]
+/// [--all] [--link|--copy] [--no-vesper] [--yes]`: a full import without the window. `--into`
+/// merges into an existing instance after zipping it to `<data>/backups/`. Without `--yes` it only
+/// prints the plan (what would be copied, the template step) and writes nothing.
+fn import_cmd(out: &Out, engine: &Engine, settings: &Settings, path: &std::path::Path, args: &[String]) -> i32 {
+    use vesper_import::scan::{self, Category};
+    let started = Instant::now();
+    let flag = |f: &str| args.iter().any(|a| a == f);
+    let found = vesper_import::detect::detect_path(path);
+    let Some(src) = found.first().cloned() else {
+        out.line(&format!("FAIL nothing to import in {}", path.display()));
+        return 1;
+    };
+    out.line(&format!(
+        "SOURCE {} · {} (folder {}) · Minecraft {} · {} {} · memory {:?} MB · jvm {:?}",
+        src.launcher.label(),
+        src.name,
+        src.game_dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+        src.game_version.as_deref().unwrap_or("?"),
+        src.loader.label(),
+        src.loader_version.as_deref().unwrap_or(""),
+        src.memory_mb,
+        src.jvm_args
+    ));
+    if let Some(u) = src.unsupported() {
+        out.line(&format!("FAIL settings only ({u:?})"));
+        return 1;
+    }
+    let cancel = AtomicBool::new(false);
+    let mut plan = match scan::scan(&src, &cancel) {
+        Ok(p) => p,
+        Err(e) => {
+            out.line(&format!("FAIL scan: {e}"));
+            return 1;
+        }
+    };
+    if !flag("--offline-lookup") {
+        scan::identify(&mut plan, &engine.api());
+    }
+    let mut cats: std::collections::HashSet<Category> = vesper_import::run::ImportOptions::defaults(&plan).categories;
+    let all = flag("--all");
+    for (f, c) in [("--with-worlds", Category::Saves), ("--with-screenshots", Category::Screenshots), ("--with-mod-data", Category::ModData)] {
+        if (all || flag(f)) && plan.has(c) {
+            cats.insert(c);
+        }
+    }
+    let mut picked: Vec<Category> = cats.iter().copied().collect();
+    picked.sort();
+    for c in &picked {
+        let t = plan.totals(*c);
+        out.line(&format!("ITEM {c:?} entries {} files {} size {:.1} MB", t.entries, t.files, t.size as f64 / 1_048_576.0));
+    }
+    for i in plan.items.iter().filter(|i| i.category == Category::ModData) {
+        out.line(&format!("  MODDATA {} ({:.1} MB)", i.dest, i.size as f64 / 1_048_576.0));
+    }
+    let m = plan.mod_counts();
+    out.line(&format!(
+        "MODS jars {} · on Modrinth {} · local {} · disabled {} · skipped {} (prestige {})",
+        m.total, m.identified, m.local, m.disabled, m.skipped, m.prestige
+    ));
+    for x in &plan.mods {
+        out.line(&format!("  MOD {:?}{} {} [{}]", x.state, if x.disabled { " disabled" } else { "" }, x.file_name, x.mod_id.as_deref().unwrap_or("?")));
+    }
+    let link = flag("--link") && !flag("--copy");
+    out.line(&format!("TOTAL copy {:.1} MB", plan.copy_bytes(&cats, link) as f64 / 1_048_576.0));
+    if !flag("--yes") {
+        out.line("DONE plan only (add --yes to import)");
+        return 0;
+    }
+    let last = Mutex::new(0u64);
+    let progress = |done: u64, total: u64, _f: &str| {
+        let pct = if total == 0 { 100 } else { done * 100 / total };
+        if let Ok(mut l) = last.lock() {
+            if pct >= *l + 5 {
+                *l = pct;
+                out.line(&format!("PROGRESS {pct}% {:.0}/{:.0} MB", done as f64 / 1_048_576.0, total as f64 / 1_048_576.0));
+            }
+        }
+    };
+    let mut inst = if let Some(into) = value(args, "--into") {
+        if link {
+            out.line("FAIL --link is for new instances only");
+            return 2;
+        }
+        let mut inst = match find_instance(engine, &into) {
+            Ok(i) => i,
+            Err(e) => {
+                out.line(&format!("FAIL {e}"));
+                return 2;
+            }
+        };
+        out.line(&format!("STEP target {} ({}) at {}", inst.id, inst.config.name, inst.dirs.root.display()));
+        let backup_dir = engine.dirs.root.join("backups");
+        let prefix = format!("{}-before-{}", vesper_core::paths::sanitize(&inst.config.name), vesper_core::paths::sanitize(&src.name).to_lowercase());
+        match vesper_import::merge::backup_zip(&inst.dirs.root, &backup_dir, &prefix) {
+            Ok(z) => out.line(&format!("STEP backup {} ({:.1} MB)", z.display(), std::fs::metadata(&z).map(|m| m.len()).unwrap_or(0) as f64 / 1_048_576.0)),
+            Err(e) => {
+                out.line(&format!("FAIL backup: {e}"));
+                return 1;
+            }
+        }
+        match vesper_import::merge::import_into(&plan, &cats, &mut inst, &cancel, &progress) {
+            Ok(r) => {
+                out.line(&format!(
+                    "MERGED {} files {:.1} MB · mods managed {} local {} (disabled {}) · replaced {} · kept {} {:?} · servers added {} · renamed {} · identical {} · overwritten {} · memory {} MB · jvm {:?}",
+                    r.files,
+                    r.bytes as f64 / 1_048_576.0,
+                    r.mods_managed,
+                    r.mods_local,
+                    r.mods_disabled,
+                    r.mods_replaced.len(),
+                    r.mods_kept.len(),
+                    r.mods_kept,
+                    r.servers_added,
+                    r.renamed.len(),
+                    r.identical,
+                    r.overwritten,
+                    r.memory_mb,
+                    r.jvm_args
+                ));
+                for n in &r.mods_replaced {
+                    out.line(&format!("  REPLACED {n}"));
+                }
+                for n in &r.renamed {
+                    out.line(&format!("  RENAMED {n}"));
+                }
+                if let Some(b) = &r.backup {
+                    out.line(&format!("  REPLACED FILES KEPT IN {}", b.display()));
+                }
+            }
+            Err(e) => {
+                out.line(&format!("FAIL merge: {e} (the backup zip has the instance as it was)"));
+                return 1;
+            }
+        }
+        inst
+    } else {
+        let name = value(args, "--name").unwrap_or_else(|| src.name.clone());
+        let opts = vesper_import::run::ImportOptions {
+            name: name.clone(),
+            categories: cats.clone(),
+            link,
+            vesper_client: !flag("--no-vesper") && vesper_import::run::vesper_client_fits(&src, vesper_core::instance::DEFAULT_GAME_VERSION) && engine::embedded_client().is_some(),
+        };
+        match vesper_import::run::import_instance(&plan, &opts, &engine.store(), engine.new_config(&name), &cancel, &progress) {
+            Ok(r) => {
+                out.line(&format!("IMPORTED {} files {:.1} MB into {} · linked {:?}", r.files, r.bytes as f64 / 1_048_576.0, r.instance.id, r.linked));
+                r.instance
+            }
+            Err(e) => {
+                out.line(&format!("FAIL import: {e}"));
+                return 1;
+            }
+        }
+    };
+    // Vesper client + whatever it needs, deduped against the imported jars.
+    if !flag("--no-vesper") {
+        if inst.config.vesper_client || value(args, "--into").is_some() {
+            inst.config.vesper_client = true;
+            let _ = inst.save();
+            if let Some(note) = Engine::ensure_client_current(&inst) {
+                out.line(&format!("NOTE {note}"));
+            }
+            match engine.template_plan(&inst, &[]) {
+                Ok((plan, notes)) => {
+                    for n in notes {
+                        out.line(&format!("NOTE {n}"));
+                    }
+                    for c in &plan.conflicts {
+                        out.line(&format!("CONFLICT {c}"));
+                    }
+                    for p in &plan.installs {
+                        out.line(&format!("PLAN {} {}", p.title(), p.version.version_number));
+                    }
+                    if plan.ok() {
+                        match engine.apply_plan(&inst, &plan, &cancel, &|_| {}) {
+                            Ok(rep) => {
+                                for i in &rep.installed {
+                                    out.line(&format!("INSTALLED {i}"));
+                                }
+                                Engine::mark_template_done(&inst);
+                            }
+                            Err(e) => out.line(&format!("WARN template: {e}")),
+                        }
+                    }
+                }
+                Err(e) => out.line(&format!("WARN template: {e}")),
+            }
+        }
+    }
+    let _ = settings;
+    report_mods(out, &inst);
+    out.line(&format!("DONE code 0 in {:.1}s", started.elapsed().as_secs_f32()));
     0
 }

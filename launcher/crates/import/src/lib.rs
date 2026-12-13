@@ -19,6 +19,8 @@ pub mod official;
 pub mod oneclient;
 pub mod options;
 pub mod prism;
+pub mod merge;
+pub mod nbt;
 pub mod run;
 pub mod scan;
 mod fsutil;
