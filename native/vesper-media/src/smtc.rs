@@ -62,13 +62,14 @@ impl Media {
         }
         let info = s.GetPlaybackInfo().map_err(err)?;
         let playing = info.PlaybackStatus().map(|st| st == Status::Playing).unwrap_or(false);
-        let (can_prev, can_next, can_toggle) = match info.Controls() {
+        let (can_prev, can_next, can_toggle, can_seek) = match info.Controls() {
             Ok(c) => (
                 c.IsPreviousEnabled().unwrap_or(false),
                 c.IsNextEnabled().unwrap_or(false),
                 c.IsPlayPauseToggleEnabled().unwrap_or(false),
+                c.IsPlaybackPositionEnabled().unwrap_or(false),
             ),
-            Err(_) => (false, false, false),
+            Err(_) => (false, false, false, false),
         };
         let (position_ms, duration_ms) = match s.GetTimelineProperties() {
             Ok(t) => {
@@ -81,7 +82,9 @@ impl Media {
             Err(_) => (0, 0),
         };
         let art_id = props.Thumbnail().ok().map(|_| proto::art_id(&app, &title, &artist, &album));
-        Ok(Some(NowPlaying { app, title, artist, album, playing, position_ms, duration_ms, can_prev, can_next, can_toggle, art_id }))
+        // A position bar needs a length: sessions without a timeline are shown read-only.
+        let can_seek = can_seek && duration_ms > 0;
+        Ok(Some(NowPlaying { app, title, artist, album, playing, position_ms, duration_ms, can_prev, can_next, can_toggle, can_seek, art_id }))
     }
 
     pub fn command(&mut self, cmd: Command) -> Result<bool, String> {
@@ -90,6 +93,12 @@ impl Media {
             Command::Toggle => s.TryTogglePlayPauseAsync(),
             Command::Next => s.TrySkipNextAsync(),
             Command::Prev => s.TrySkipPreviousAsync(),
+            Command::Seek(ms) => {
+                let t = s.GetTimelineProperties().map_err(err)?;
+                let start = t.StartTime().map(|v| v.Duration).unwrap_or(0);
+                let end = t.EndTime().map(|v| v.Duration).unwrap_or(0);
+                s.TryChangePlaybackPositionAsync(proto::seek_ticks(ms, start, end))
+            }
             _ => return Ok(false),
         };
         op.and_then(|op| op.get()).map_err(err)

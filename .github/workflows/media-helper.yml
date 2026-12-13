@@ -51,13 +51,14 @@ jobs:
         run: |
           exe=target/${{ matrix.target }}/release/vesper-media.exe
           ls -la "$exe"
-          out=$(printf 'poll\nart\nnext\nquit\n' | timeout 30 "$exe")
+          out=$(printf 'poll\nart\nnext\nseek 1000\nquit\n' | timeout 30 "$exe")
           echo "$out"
           echo "$out" | sed -n 1p | grep -q '"type":"hello"'
           echo "$out" | sed -n 2p | grep -q '"type":"state","status":"none"'
           echo "$out" | sed -n 3p | grep -q '"type":"art","art_id":null'
           echo "$out" | sed -n 4p | grep -q '"type":"ack","cmd":"next","ok":false'
-          test "$(echo "$out" | wc -l)" -eq 4
+          echo "$out" | sed -n 5p | grep -q '"type":"ack","cmd":"seek","ok":false'
+          test "$(echo "$out" | wc -l)" -eq 5
           sha256sum "$exe" | tee "$exe.sha256"
 
       - name: Upload exe

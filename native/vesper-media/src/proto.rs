@@ -1,16 +1,18 @@
 //! Wire protocol: one command per line on stdin, one JSON object per line on stdout.
 //!
-//! Commands: `poll`, `toggle`, `next`, `prev`, `art`, `quit` (EOF also quits).
+//! Commands: `poll`, `toggle`, `next`, `prev`, `seek <ms>`, `art`, `quit` (EOF also quits).
 //! Replies (all have a `type`):
 //! - `hello` once at start: `{"type":"hello","name":"vesper-media","version":1,"platform":"windows"}`
 //! - `state` for `poll`: `{"type":"state","status":"none"}` or `status:"ok"` with the session fields
-//! - `ack` for `toggle`/`next`/`prev`: `{"type":"ack","cmd":"next","ok":true}`
+//! - `ack` for `toggle`/`next`/`prev`/`seek`: `{"type":"ack","cmd":"next","ok":true}`
+//! - `state` carries `can_seek` (version 2): whether the session accepts `seek <ms>` (position from the
+//!   start of the track, milliseconds)
 //! - `art` for `art`: `{"type":"art","art_id":"…","mime":"image/png","data":"<base64>"}` or `art_id:null`
 //! - `error` for anything unknown
 //!
 //! Kept free of platform code and of dependencies so it is unit-tested on every OS.
 
-pub const PROTOCOL_VERSION: u32 = 1;
+pub const PROTOCOL_VERSION: u32 = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Command {
@@ -18,6 +20,8 @@ pub enum Command {
     Toggle,
     Next,
     Prev,
+    /// Jump to this many milliseconds from the start of the track.
+    Seek(i64),
     Art,
     Quit,
 }
@@ -29,14 +33,22 @@ impl Command {
             Command::Toggle => "toggle",
             Command::Next => "next",
             Command::Prev => "prev",
+            Command::Seek(_) => "seek",
             Command::Art => "art",
             Command::Quit => "quit",
         }
     }
 }
 
+/// Longest seek target accepted (a day); anything else is not a track position.
+const MAX_SEEK_MS: i64 = 86_400_000;
+
 pub fn parse_command(line: &str) -> Option<Command> {
-    match line.trim() {
+    let line = line.trim();
+    if let Some(arg) = line.strip_prefix("seek ") {
+        return arg.trim().parse::<i64>().ok().filter(|ms| (0..=MAX_SEEK_MS).contains(ms)).map(Command::Seek);
+    }
+    match line {
         "poll" => Some(Command::Poll),
         "toggle" => Some(Command::Toggle),
         "next" => Some(Command::Next),
@@ -61,6 +73,8 @@ pub struct NowPlaying {
     pub can_prev: bool,
     pub can_next: bool,
     pub can_toggle: bool,
+    /// The session accepts a new playback position (`seek`).
+    pub can_seek: bool,
     /// Stable id of the current artwork (None = no artwork). Fetch the bytes with `art`.
     pub art_id: Option<String>,
 }
@@ -85,7 +99,7 @@ pub fn state(np: &NowPlaying) -> String {
         concat!(
             "{{\"type\":\"state\",\"status\":\"ok\",\"app\":{},\"title\":{},\"artist\":{},\"album\":{},",
             "\"playing\":{},\"position_ms\":{},\"duration_ms\":{},",
-            "\"can_prev\":{},\"can_next\":{},\"can_toggle\":{},\"art_id\":{}}}"
+            "\"can_prev\":{},\"can_next\":{},\"can_toggle\":{},\"can_seek\":{},\"art_id\":{}}}"
         ),
         json_str(&np.app),
         json_str(&np.title),
@@ -97,6 +111,7 @@ pub fn state(np: &NowPlaying) -> String {
         np.can_prev,
         np.can_next,
         np.can_toggle,
+        np.can_seek,
         np.art_id.as_deref().map(json_str).unwrap_or_else(|| "null".to_string()),
     )
 }
@@ -166,6 +181,16 @@ pub fn art_id(app: &str, title: &str, artist: &str, album: &str) -> String {
     format!("{:016x}", h)
 }
 
+/// SMTC position ticks (100 ns, on the session's own timeline that begins at `start_ticks`) for a
+/// seek to `ms` from the start of the track, clamped into the track when its end is known.
+pub fn seek_ticks(ms: i64, start_ticks: i64, end_ticks: i64) -> i64 {
+    let mut t = start_ticks + ms.max(0) * 10_000;
+    if end_ticks > start_ticks {
+        t = t.min(end_ticks);
+    }
+    t
+}
+
 /// Position of a playing timeline extrapolated to `now`. Times are Windows FILETIME-style 100 ns ticks.
 pub fn extrapolate_ms(position_ticks: i64, start_ticks: i64, end_ticks: i64, updated_at: i64, now: i64, playing: bool) -> (i64, i64) {
     let duration = (end_ticks - start_ticks).max(0);
@@ -195,6 +220,24 @@ mod tests {
         assert_eq!(parse_command("POLL"), None);
         assert_eq!(parse_command(""), None);
         assert_eq!(parse_command("rm -rf /"), None);
+        assert_eq!(parse_command("seek 61000"), Some(Command::Seek(61_000)));
+        assert_eq!(parse_command("  seek   0 \r"), Some(Command::Seek(0)));
+        assert_eq!(parse_command("seek"), None);
+        assert_eq!(parse_command("seek -5"), None);
+        assert_eq!(parse_command("seek 1e3"), None);
+        assert_eq!(parse_command("seek 999999999999"), None, "longer than a day is not a position");
+        assert_eq!(Command::Seek(5).name(), "seek");
+    }
+
+    #[test]
+    fn seek_ticks_on_the_session_timeline() {
+        let s = 10_000_000; // 1 s in ticks
+        assert_eq!(seek_ticks(30_000, 0, 200 * s), 30 * s);
+        assert_eq!(seek_ticks(30_000, 5 * s, 200 * s), 35 * s, "timelines may not start at 0");
+        assert_eq!(seek_ticks(500_000, 0, 200 * s), 200 * s, "clamped to the end");
+        assert_eq!(seek_ticks(500_000, 0, 0), 500 * s, "unknown end: as asked");
+        assert_eq!(seek_ticks(-1, 0, 200 * s), 0);
+        assert_eq!(ack(Command::Seek(1), false), "{\"type\":\"ack\",\"cmd\":\"seek\",\"ok\":false}");
     }
 
     #[test]
@@ -221,7 +264,7 @@ mod tests {
 
     #[test]
     fn hello_and_none() {
-        assert_eq!(hello("windows"), "{\"type\":\"hello\",\"name\":\"vesper-media\",\"version\":1,\"platform\":\"windows\"}");
+        assert_eq!(hello("windows"), "{\"type\":\"hello\",\"name\":\"vesper-media\",\"version\":2,\"platform\":\"windows\"}");
         assert_eq!(state_none(None), "{\"type\":\"state\",\"status\":\"none\"}");
         assert_eq!(state_none(Some("x\"y")), "{\"type\":\"state\",\"status\":\"none\",\"error\":\"x\\\"y\"}");
     }
@@ -239,11 +282,12 @@ mod tests {
             can_prev: true,
             can_next: false,
             can_toggle: true,
+            can_seek: true,
             art_id: Some("00ff".into()),
         };
         assert_eq!(
             state(&np),
-            "{\"type\":\"state\",\"status\":\"ok\",\"app\":\"Spotify.exe\",\"title\":\"Song \\\"1\\\"\",\"artist\":\"Artist\",\"album\":\"\",\"playing\":true,\"position_ms\":61000,\"duration_ms\":0,\"can_prev\":true,\"can_next\":false,\"can_toggle\":true,\"art_id\":\"00ff\"}"
+            "{\"type\":\"state\",\"status\":\"ok\",\"app\":\"Spotify.exe\",\"title\":\"Song \\\"1\\\"\",\"artist\":\"Artist\",\"album\":\"\",\"playing\":true,\"position_ms\":61000,\"duration_ms\":0,\"can_prev\":true,\"can_next\":false,\"can_toggle\":true,\"can_seek\":true,\"art_id\":\"00ff\"}"
         );
         let none_art = NowPlaying { art_id: None, ..np };
         assert!(state(&none_art).ends_with("\"art_id\":null}"));
