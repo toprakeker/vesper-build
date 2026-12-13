@@ -100,7 +100,8 @@ import dev.toprak.vesper.ui.VesperTokens.Type as T
 /** One world on disk; size and icon arrive later from a background thread. */
 class WorldItem(val summary: LevelSummary) {
     val id: String = summary.levelId
-    val name: String = summary.levelName.ifBlank { id }
+    // names may carry § colour codes (servers' world downloads): shown plain
+    val name: String = (net.minecraft.ChatFormatting.stripFormatting(summary.levelName) ?: summary.levelName).ifBlank { id }
     val lastPlayed: Long = summary.lastPlayed
     val mode: String = if (summary.isHardcore) "Hardcore" else Component.translatable("gameMode." + summary.gameMode.getName()).string
     val version: String = runCatching { summary.worldVersionName.string }.getOrDefault("")

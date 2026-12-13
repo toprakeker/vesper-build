@@ -102,7 +102,7 @@ private fun readPlace(mc: Minecraft): PlaceInfo {
     val conn = mc.connection
     val ping = if (sp) null else runCatching { mc.player?.let { conn?.getPlayerInfo(it.uuid)?.latency } }.getOrNull()?.takeIf { it > 0 }
     val players = if (sp && lan == null) null else runCatching { conn?.onlinePlayers?.size }.getOrNull()
-    val title = if (sp) runCatching { server?.worldData?.levelName }.getOrNull()?.ifBlank { null } ?: "Singleplayer"
+    val title = if (sp) runCatching { server?.worldData?.levelName?.let { net.minecraft.ChatFormatting.stripFormatting(it) ?: it } }.getOrNull()?.ifBlank { null } ?: "Singleplayer"
         else mc.currentServer?.name?.ifBlank { null } ?: "Multiplayer"
     val detail = if (sp) listOfNotNull(mode, "Day $day").joinToString(" · ")
         else listOfNotNull(mc.currentServer?.ip?.ifBlank { null }, mode).joinToString(" · ")

@@ -80,6 +80,7 @@ import dev.toprak.vesper.net.NetworkStatus
 import dev.toprak.vesper.net.PingState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.world.item.Items
 import org.polyfrost.compose.minecraft.mc.McItemIcon
@@ -481,7 +482,7 @@ private fun PlayCard(
             if (showNet < 0.99f) Box(Modifier.graphicsLayer { alpha = 1f - showNet; translationX = showNet * -12.dp.toPx() }) {
                 Summary(
                     tile = { McItemIcon(Items.GRASS_BLOCK, Modifier, if (compact) 28.dp else 34.dp, 1f) },
-                    title = worlds.last ?: "Singleplayer",
+                    title = worlds.last?.let { ChatFormatting.stripFormatting(it) ?: it } ?: "Singleplayer",
                     line = when {
                         worlds.last != null -> "Last played"
                         else -> "No worlds yet"

@@ -371,7 +371,10 @@ fn launch_and_wait(out: &Out, engine: &Engine, settings: &Settings, inst: &mut v
         }
         match rx.recv_timeout(left.min(Duration::from_secs(5))) {
             Ok(GameEvent::Line(l)) => {
-                if l.contains("ERROR") || l.contains("Exception") || l.contains("Loading Minecraft") || l.contains("Fabric Loader") || (l.contains("Loading ") && l.contains(" mods")) || l.contains("Vesper") || l.contains("GUI scale") {
+                // Mixin's "Error loading class" probes for optional mods are noise; game paths contain "Vesper".
+                let noise = l.contains("Error loading class") || l.contains("Roaming") || l.contains("\\Vesper");
+                let vesper = l.contains("]: Vesper") || l.contains("VesperConfig") || l.contains("First run") || l.contains("[harness]");
+                if !noise && (l.contains("ERROR") || l.contains("Exception") || l.contains("Loading Minecraft") || (l.contains("Loading ") && l.contains(" mods")) || vesper) {
                     out.line(&format!("GAME {l}"));
                 }
                 tail.push(l);
@@ -536,7 +539,9 @@ fn import_cmd(out: &Out, engine: &Engine, settings: &Settings, path: &std::path:
         };
         out.line(&format!("STEP target {} ({}) at {}", inst.id, inst.config.name, inst.dirs.root.display()));
         let backup_dir = engine.dirs.root.join("backups");
-        let prefix = format!("{}-before-{}", vesper_core::paths::sanitize(&inst.config.name), vesper_core::paths::sanitize(&src.name).to_lowercase());
+        // Named after the source's folder ("Midnight"): Modrinth App display names are often just a version.
+        let src_label = src.game_dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| src.name.clone());
+        let prefix = format!("{}-before-{}", vesper_core::paths::sanitize(&inst.config.name), vesper_core::paths::sanitize(&src_label).to_lowercase());
         match vesper_import::merge::backup_zip(&inst.dirs.root, &backup_dir, &prefix) {
             Ok(z) => out.line(&format!("STEP backup {} ({:.1} MB)", z.display(), std::fs::metadata(&z).map(|m| m.len()).unwrap_or(0) as f64 / 1_048_576.0)),
             Err(e) => {
