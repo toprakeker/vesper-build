@@ -7,8 +7,9 @@ launcher/
   crates/core    vesper-core   paths per OS, platform names, Mojang rules, version manifest + version JSON,
                                Fabric profile merge, Java runtime manifest lookup, metadata HTTP client
                                (ureq, trait-based), launch command builder, redacting AccessToken
-  crates/auth    vesper-auth   AccountSource trait + read-only Modrinth App reader + auto-refresh via the
-                               Modrinth App (see docs/LOGIN-DECISION.md)
+  crates/auth    vesper-auth   Microsoft device-code sign-in (msa/), secure token store (store.rs),
+                               account list + silent refresh (accounts.rs); read-only Modrinth App reader
+                               + auto-refresh via the Modrinth App
   crates/mods    vesper-mods   Modrinth API, dependency resolver, install/uninstall/updates, fabric.mod.json
                                checks, .mrpack, onboarding presets (see docs/LAUNCHER-PHASE2.md)
   crates/tokens  vesper-tokens design/tokens.json -> Slint global + Kotlin object, spring maths
@@ -21,7 +22,8 @@ launcher/
 crates/ui/ui/
   app.slint      shell: per-instance artwork backdrop (cross-fades), top bar, page transitions, toast
   home.slint     Home: poster hero + Play + instance selector, news panel, instance shelf
-  pages.slint    Instances, Mods, Settings, Account
+  pages.slint    Instances, Mods, Settings
+  account.slint  Accounts page (switcher) + Microsoft sign-in dialog
   widgets.slint  Glass panel, Play/secondary/icon buttons, chips, toggle, skeleton, avatar, nav link
   icons.slint    Lucide line icons as path data (tools/gen_icons.py) + our star mark
   data.slint     structs shared with Rust

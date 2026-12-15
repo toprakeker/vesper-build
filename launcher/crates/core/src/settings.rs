@@ -60,6 +60,9 @@ pub struct Settings {
     pub selected_instance: String,
     /// Show the log viewer while the game runs.
     pub open_log_on_launch: bool,
+    /// Vesper's own Microsoft Entra app (client) id; overrides the one built in
+    /// (`VESPER_MSA_CLIENT_ID`). Empty = use the build's. Not a secret (public client).
+    pub msa_client_id: String,
 }
 
 impl Default for Settings {
@@ -84,6 +87,7 @@ impl Default for Settings {
             auto_refresh_login: true,
             selected_instance: String::new(),
             open_log_on_launch: false,
+            msa_client_id: String::new(),
         }
     }
 }

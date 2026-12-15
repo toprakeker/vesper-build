@@ -1,0 +1,553 @@
+// Accounts page (switcher: Microsoft accounts + the Modrinth App account) and the Microsoft
+// sign-in dialog (device code: show the code, open microsoft.com/link, live status).
+
+import { Tokens } from "tokens.slint";
+import { Theme, Launcher } from "state.slint";
+import { AccountRow } from "data.slint";
+import { Icons, Icon, Glass, SecondaryButton, Avatar, Skeleton, PageHeader } from "widgets.slint";
+import { GhostButton, AccentButton, Modal, ProgressBar, Caps, Spinner, Badge } from "controls.slint";
+
+// One account in the list: head, name, where it comes from, actions.
+component AccountListRow inherits Rectangle {
+    in property <AccountRow> item;
+    in property <float> s: 1;
+    height: 62px * root.s;
+    border-radius: Tokens.radius-lg;
+    background: root.item.active ? Theme.accent-soft : touch.has-hover ? Tokens.color-glass-fill-hover : Tokens.color-surface-raised.transparentize(0.25);
+    border-width: 1px;
+    border-color: root.item.active ? Theme.accent.transparentize(0.35) : Tokens.color-stroke;
+    animate background { duration: Tokens.duration-fast; }
+    touch := TouchArea {
+        mouse-cursor: root.item.active || root.item.needs-sign-in ? default : pointer;
+        clicked => {
+            if (!root.item.active && !root.item.needs-sign-in) {
+                Launcher.account-activate(root.item.id);
+            }
+        }
+    }
+    HorizontalLayout {
+        padding-left: 12px * root.s;
+        padding-right: 10px * root.s;
+        spacing: 12px * root.s;
+        VerticalLayout {
+            alignment: center;
+            Avatar {
+                size: 38px * root.s;
+                initial: root.item.initial;
+                head: root.item.head;
+                has-head: root.item.has-head;
+                ok: !root.item.needs-sign-in;
+                show-status: root.item.needs-sign-in;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 1px;
+            horizontal-stretch: 1;
+            Text {
+                text: root.item.name;
+                font-weight: Tokens.font-weight-semibold;
+                font-size: 14px * root.s;
+                color: Tokens.color-text;
+                overflow: elide;
+            }
+            Text {
+                text: root.item.needs-sign-in ? @tr("Sign-in expired · sign in again") : root.item.detail;
+                font-size: 12.5px * root.s;
+                color: root.item.needs-sign-in ? Tokens.color-warning : Tokens.color-text-muted;
+                overflow: elide;
+            }
+        }
+        if root.item.active: VerticalLayout {
+            alignment: center;
+            Badge { s: root.s; text: @tr("Playing"); }
+        }
+        if root.item.needs-sign-in: VerticalLayout {
+            alignment: center;
+            GhostButton {
+                s: root.s;
+                icon: Icons.refresh-cw;
+                label: @tr("Sign in again");
+                clicked => { Launcher.account-sign-in-again(root.item.id); }
+            }
+        }
+        if !root.item.active && !root.item.needs-sign-in: VerticalLayout {
+            alignment: center;
+            GhostButton {
+                s: root.s;
+                icon: Icons.check;
+                label: @tr("Use");
+                clicked => { Launcher.account-activate(root.item.id); }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            GhostButton {
+                s: root.s;
+                icon: Icons.trash-2;
+                danger: true;
+                accessible-label: @tr("Remove account");
+                clicked => { Launcher.account-remove(root.item.id); }
+            }
+        }
+    }
+}
+
+export component AccountPage inherits Rectangle {
+    in property <float> s: 1;
+    in property <length> margin: 56px;
+    in property <length> top: 72px;
+    in property <string> account-name;
+    in property <string> account-initial;
+    in property <bool> account-ok;
+    in property <bool> loading;
+    in property <string> status-text;
+    in property <string> login-left;
+    in property <float> login-fraction;
+    in property <image> frost;
+    in property <length> frost-width;
+    in property <length> frost-height;
+    callback refresh();
+    callback refresh-now();
+
+    header := PageHeader {
+        x: root.margin;
+        y: root.top + 20px * root.s;
+        width: root.width - root.margin * 2;
+        s: root.s;
+        title: @tr("Accounts");
+        subtitle: @tr("Sign in with your Microsoft account, or use the account from the Modrinth App.");
+    }
+
+    property <length> gap: 20px * root.s;
+    property <length> panel-w: (root.width - root.margin * 2 - root.gap) * 0.6;
+    property <length> panel-y: header.y + header.preferred-height + 28px * root.s;
+    property <length> panel-max: root.height - root.panel-y - root.margin * 0.6;
+
+    Glass {
+        x: root.margin;
+        y: root.panel-y;
+        width: root.panel-w;
+        height: min(root.panel-max, max(inner.preferred-height, steps.preferred-height));
+        radius: Tokens.radius-xl * root.s;
+        frost: root.frost;
+        frost-width: root.frost-width;
+        frost-height: root.frost-height;
+
+        Flickable {
+            content-height: inner.preferred-height;
+            inner := VerticalLayout {
+                padding: 26px * root.s;
+                spacing: 16px * root.s;
+                // ---- The account Play uses
+                HorizontalLayout {
+                    spacing: 18px * root.s;
+                    if root.loading: Skeleton { width: 72px * root.s; height: 72px * root.s; border-radius: 20px * root.s; }
+                    if !root.loading: Avatar {
+                        size: 72px * root.s;
+                        initial: root.account-initial;
+                        ok: root.account-ok;
+                        head: Launcher.account-head;
+                        has-head: Launcher.account-has-head;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 4px * root.s;
+                        if root.loading: Skeleton { width: 160px * root.s; height: 24px * root.s; }
+                        if !root.loading: Text {
+                            text: root.account-name;
+                            font-family: Tokens.font-family-display;
+                            font-weight: Tokens.font-weight-bold;
+                            font-size: 26px * root.s;
+                            color: Tokens.color-text;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: Launcher.account-source == "" ? @tr("Minecraft: Java Edition") : Launcher.account-source;
+                            font-size: 13px * root.s;
+                            color: Tokens.color-text-secondary;
+                        }
+                    }
+                    Rectangle { }
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            height: 30px * root.s;
+                            width: srow.preferred-width;
+                            border-radius: self.height / 2;
+                            background: (root.account-ok ? Tokens.color-success : Tokens.color-warning).transparentize(0.86);
+                            srow := HorizontalLayout {
+                                padding-left: 12px * root.s;
+                                padding-right: 14px * root.s;
+                                spacing: 8px * root.s;
+                                VerticalLayout {
+                                    alignment: center;
+                                    Icon {
+                                        icon: root.account-ok ? Icons.circle-check : Icons.triangle-alert;
+                                        size: 15px * root.s;
+                                        color: root.account-ok ? Tokens.color-success : Tokens.color-warning;
+                                    }
+                                }
+                                Text {
+                                    text: root.loading ? @tr("Checking") : root.account-ok ? @tr("Signed in") : @tr("Needs attention");
+                                    vertical-alignment: center;
+                                    font-weight: Tokens.font-weight-semibold;
+                                    font-size: 12px * root.s;
+                                    color: root.account-ok ? Tokens.color-success : Tokens.color-warning;
+                                }
+                            }
+                        }
+                    }
+                }
+                Rectangle {
+                    border-radius: Tokens.radius-lg;
+                    background: Tokens.color-surface-raised.transparentize(0.25);
+                    border-width: 1px;
+                    border-color: Tokens.color-stroke;
+                    VerticalLayout {
+                        padding: 16px * root.s;
+                        spacing: 10px * root.s;
+                        HorizontalLayout {
+                            spacing: 10px * root.s;
+                            Text { text: @tr("Login"); vertical-alignment: center; font-weight: Tokens.font-weight-semibold; font-size: 14px * root.s; color: Tokens.color-text; }
+                            Rectangle { }
+                            Text {
+                                text: root.account-ok ? @tr("valid for {}", root.login-left) : @tr("expired");
+                                vertical-alignment: center;
+                                font-size: 13px * root.s;
+                                color: root.account-ok ? Tokens.color-text-muted : Tokens.color-warning;
+                            }
+                            GhostButton { s: root.s; icon: Icons.refresh-cw; accessible-label: @tr("Refresh now"); clicked => { root.refresh-now(); } }
+                        }
+                        ProgressBar { value: root.account-ok ? root.login-fraction : 0; }
+                        Text {
+                            text: root.status-text;
+                            font-size: 13px * root.s;
+                            color: Tokens.color-text-secondary;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+                // ---- Every account
+                HorizontalLayout {
+                    padding-top: 4px * root.s;
+                    Caps { s: root.s; text: @tr("ALL ACCOUNTS"); }
+                }
+                for a in Launcher.accounts: AccountListRow { s: root.s; item: a; }
+                if Launcher.accounts.length == 0: Text {
+                    text: @tr("No accounts yet. Add your Microsoft account below.");
+                    font-size: 13px * root.s;
+                    color: Tokens.color-text-muted;
+                }
+                HorizontalLayout {
+                    spacing: 10px * root.s;
+                    padding-top: 4px * root.s;
+                    AccentButton {
+                        s: root.s;
+                        icon: Icons.plus;
+                        label: @tr("Add Microsoft account");
+                        enabled: Launcher.msa-configured;
+                        clicked => { Launcher.msa-start(); }
+                    }
+                    SecondaryButton {
+                        button-height: 40px * root.s;
+                        font-size: 13px * root.s;
+                        icon: Icons.box;
+                        label: @tr("Use the account from the Modrinth App");
+                        clicked => { Launcher.use-modrinth-account(); }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                if !Launcher.msa-configured: HorizontalLayout {
+                    spacing: 8px * root.s;
+                    VerticalLayout { alignment: center; Icon { icon: Icons.info; size: 15px * root.s; color: Tokens.color-warning; } }
+                    Text {
+                        text: @tr("Microsoft sign-in is not configured in this build");
+                        font-size: 12.5px * root.s;
+                        color: Tokens.color-warning;
+                        wrap: word-wrap;
+                        horizontal-stretch: 1;
+                    }
+                }
+            }
+        }
+    }
+
+    Glass {
+        x: root.margin + root.panel-w + root.gap;
+        y: root.panel-y;
+        width: root.width - root.margin * 2 - root.panel-w - root.gap;
+        height: min(root.panel-max, max(inner.preferred-height, steps.preferred-height));
+        radius: Tokens.radius-xl * root.s;
+        frost: root.frost;
+        frost-width: root.frost-width;
+        frost-height: root.frost-height;
+        steps := VerticalLayout {
+            padding: 26px * root.s;
+            spacing: 16px * root.s;
+            alignment: start;
+            Text {
+                text: @tr("How sign-in works");
+                font-family: Tokens.font-family-display;
+                font-weight: Tokens.font-weight-semibold;
+                font-size: 17px * root.s;
+                color: Tokens.color-text;
+            }
+            for step[i] in [
+                { t: @tr("Get a code"), b: @tr("Add Microsoft account shows a short code. Vesper never sees your password.") },
+                { t: @tr("Enter it on microsoft.com/link"), b: @tr("Sign in there with the Microsoft account you play Minecraft with.") },
+                { t: @tr("Vesper checks the game"), b: @tr("It signs in to Xbox Live and checks the account owns Minecraft: Java Edition.") },
+                { t: @tr("Stays signed in"), b: @tr("The sign-in is kept in the system's secure store and renewed silently before you play.") },
+            ]: HorizontalLayout {
+                spacing: 14px * root.s;
+                VerticalLayout {
+                    alignment: start;
+                    Rectangle {
+                        width: 28px * root.s;
+                        height: self.width;
+                        border-radius: self.width / 2;
+                        background: Theme.accent;
+                        Text {
+                            text: i + 1;
+                            font-weight: Tokens.font-weight-semibold;
+                            font-size: 13px * root.s;
+                            color: Tokens.color-on-accent;
+                        }
+                    }
+                }
+                VerticalLayout {
+                    spacing: 3px * root.s;
+                    horizontal-stretch: 1;
+                    Text { text: step.t; font-weight: Tokens.font-weight-semibold; font-size: 14px * root.s; color: Tokens.color-text; wrap: word-wrap; }
+                    Text { text: step.b; font-size: 13px * root.s; color: Tokens.color-text-muted; wrap: word-wrap; }
+                }
+            }
+            HorizontalLayout {
+                spacing: 12px * root.s;
+                padding-top: 4px * root.s;
+                VerticalLayout { alignment: start; Icon { icon: Icons.shield-check; size: 16px * root.s; color: Tokens.color-text-secondary; } }
+                Text {
+                    text: @tr("The Modrinth App account is read only: Vesper never changes it, and opens the Modrinth App minimised for a few seconds when its login runs out.");
+                    font-size: 12.5px * root.s;
+                    color: Tokens.color-text-secondary;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- sign-in dialog
+
+component StepPill inherits HorizontalLayout {
+    in property <string> label;
+    // 0 to do, 1 now, 2 done
+    in property <int> state;
+    in property <float> s: 1;
+    spacing: 6px * root.s;
+    VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 20px * root.s;
+            height: self.width;
+            border-radius: self.width / 2;
+            background: root.state == 2 ? Tokens.color-success : root.state == 1 ? Theme.accent : Tokens.color-surface-active;
+            if root.state == 2: Icon { icon: Icons.check; size: 13px * root.s; color: Tokens.color-on-accent; weight: 2.5px; }
+            if root.state == 1: Rectangle { width: 6px * root.s; height: self.width; border-radius: self.width / 2; background: Tokens.color-on-accent; }
+        }
+    }
+    Text {
+        text: root.label;
+        vertical-alignment: center;
+        font-size: 12.5px * root.s;
+        font-weight: root.state == 1 ? Tokens.font-weight-semibold : Tokens.font-weight-medium;
+        color: root.state == 0 ? Tokens.color-text-secondary : Tokens.color-text;
+    }
+}
+
+export component MsaModal inherits Modal {
+    in property <float> s: 1;
+    open: Launcher.msa-open;
+    dismissable: false;
+    panel-width: 540px * root.s;
+    panel-height: col.preferred-height;
+    dismiss => { Launcher.msa-cancel(); }
+
+    property <int> stage: Launcher.msa-stage;
+    // Which of the four steps is current (0 code, 1 Microsoft, 2 Xbox, 3 Minecraft); 4 = all done.
+    property <int> step: root.stage == 0 ? 0 : root.stage == 1 ? 1 : root.stage == 2 ? 2 : root.stage == 3 ? 3 : 4;
+
+    col := VerticalLayout {
+        padding: 28px * root.s;
+        spacing: 18px * root.s;
+        HorizontalLayout {
+            spacing: 14px * root.s;
+            VerticalLayout {
+                alignment: start;
+                Rectangle {
+                    width: 42px * root.s;
+                    height: self.width;
+                    border-radius: Tokens.radius-md;
+                    background: (root.stage == 5 ? Tokens.color-danger : root.stage == 4 ? Tokens.color-success : Theme.accent).transparentize(0.82);
+                    Icon {
+                        icon: root.stage == 5 ? Icons.triangle-alert : root.stage == 4 ? Icons.circle-check : Icons.user;
+                        size: 21px * root.s;
+                        color: root.stage == 5 ? Tokens.color-danger : root.stage == 4 ? Tokens.color-success : Theme.accent-hover;
+                    }
+                }
+            }
+            VerticalLayout {
+                spacing: 5px * root.s;
+                horizontal-stretch: 1;
+                Text {
+                    text: root.stage == 5 ? Launcher.msa-error-title : root.stage == 4 ? @tr("Signed in") : @tr("Sign in with Microsoft");
+                    font-family: Tokens.font-family-display;
+                    font-weight: Tokens.font-weight-bold;
+                    font-size: 20px * root.s;
+                    color: Tokens.color-text;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: root.stage == 5 ? Launcher.msa-error-body
+                        : root.stage == 4 ? @tr("Vesper plays as {} now. You can switch accounts any time on this page.", Launcher.msa-done-name)
+                        : @tr("Open microsoft.com/link, enter the code below and sign in with the account you play Minecraft with. Vesper continues on its own.");
+                    font-size: 13.5px * root.s;
+                    color: Tokens.color-text-muted;
+                    wrap: word-wrap;
+                }
+            }
+        }
+        if root.stage < 5: HorizontalLayout {
+            spacing: 18px * root.s;
+            StepPill { s: root.s; label: @tr("Code"); state: root.step > 0 ? 2 : 1; }
+            StepPill { s: root.s; label: @tr("Microsoft"); state: root.step > 1 ? 2 : root.step == 1 ? 1 : 0; }
+            StepPill { s: root.s; label: @tr("Xbox Live"); state: root.step > 2 ? 2 : root.step == 2 ? 1 : 0; }
+            StepPill { s: root.s; label: @tr("Minecraft"); state: root.step > 3 ? 2 : root.step == 3 ? 1 : 0; }
+            Rectangle { horizontal-stretch: 1; }
+        }
+        // ---- The code
+        if root.stage <= 1: Rectangle {
+            height: 104px * root.s;
+            border-radius: Tokens.radius-lg;
+            background: Tokens.color-bg-deep.transparentize(0.25);
+            border-width: 1px;
+            border-color: root.stage == 1 ? Theme.accent.transparentize(0.4) : Tokens.color-stroke-strong;
+            HorizontalLayout {
+                padding-left: 26px * root.s;
+                padding-right: 16px * root.s;
+                spacing: 12px * root.s;
+                if root.stage == 0: VerticalLayout { alignment: center; Skeleton { width: 260px * root.s; height: 40px * root.s; } }
+                if root.stage == 1: Text {
+                    text: Launcher.msa-code;
+                    vertical-alignment: center;
+                    font-family: Tokens.font-family-display;
+                    font-weight: Tokens.font-weight-bold;
+                    font-size: 42px * root.s;
+                    letter-spacing: 6px * root.s;
+                    color: Tokens.color-text;
+                }
+                Rectangle { horizontal-stretch: 1; }
+                if root.stage == 1: VerticalLayout {
+                    alignment: center;
+                    SecondaryButton {
+                        button-height: 40px * root.s;
+                        font-size: 13px * root.s;
+                        icon: Launcher.msa-copied ? Icons.check : Icons.copy;
+                        label: Launcher.msa-copied ? @tr("Copied") : @tr("Copy");
+                        clicked => { Launcher.msa-copy-code(); }
+                    }
+                }
+            }
+        }
+        if root.stage <= 1: HorizontalLayout {
+            spacing: 12px * root.s;
+            AccentButton {
+                s: root.s;
+                icon: Icons.external-link;
+                label: @tr("Open {}", Launcher.msa-link);
+                enabled: root.stage == 1;
+                clicked => { Launcher.msa-open-link(); }
+            }
+            HorizontalLayout {
+                spacing: 8px * root.s;
+                horizontal-stretch: 1;
+                VerticalLayout { alignment: center; Spinner { size: 16px * root.s; } }
+                Text {
+                    text: root.stage == 0 ? @tr("Asking Microsoft for a code") : @tr("Waiting for the code · {}", Launcher.msa-expires);
+                    vertical-alignment: center;
+                    font-size: 12.5px * root.s;
+                    color: Tokens.color-text-muted;
+                    overflow: elide;
+                }
+            }
+        }
+        // ---- Xbox / Minecraft
+        if root.stage == 2 || root.stage == 3: VerticalLayout {
+            spacing: 10px * root.s;
+            HorizontalLayout {
+                spacing: 10px * root.s;
+                VerticalLayout { alignment: center; Spinner { size: 18px * root.s; } }
+                Text {
+                    text: root.stage == 2 ? @tr("Signing in to Xbox Live") : @tr("Checking that the account owns Minecraft");
+                    vertical-alignment: center;
+                    font-weight: Tokens.font-weight-semibold;
+                    font-size: 14px * root.s;
+                    color: Tokens.color-text;
+                }
+            }
+            ProgressBar { indeterminate: true; }
+        }
+        // ---- Done
+        if root.stage == 4: Rectangle {
+            border-radius: Tokens.radius-lg;
+            background: Tokens.color-success.transparentize(0.9);
+            border-width: 1px;
+            border-color: Tokens.color-success.transparentize(0.6);
+            HorizontalLayout {
+                padding: 14px * root.s;
+                spacing: 14px * root.s;
+                Avatar {
+                    size: 48px * root.s;
+                    initial: Launcher.msa-done-initial;
+                    head: Launcher.account-head;
+                    has-head: Launcher.account-has-head;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 2px;
+                    Text { text: Launcher.msa-done-name; font-family: Tokens.font-family-display; font-weight: Tokens.font-weight-bold; font-size: 18px * root.s; color: Tokens.color-text; }
+                    Text { text: @tr("Microsoft account · owns Minecraft: Java Edition"); font-size: 12.5px * root.s; color: Tokens.color-text-muted; }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 10px * root.s;
+            alignment: end;
+            if root.stage < 4: SecondaryButton {
+                button-height: 40px * root.s;
+                font-size: 13px * root.s;
+                label: @tr("Cancel");
+                clicked => { Launcher.msa-cancel(); }
+            }
+            if root.stage == 5: SecondaryButton {
+                button-height: 40px * root.s;
+                font-size: 13px * root.s;
+                label: @tr("Close");
+                clicked => { Launcher.msa-cancel(); }
+            }
+            if root.stage == 5: AccentButton {
+                s: root.s;
+                icon: Icons.rotate-ccw;
+                label: @tr("Try again");
+                clicked => { Launcher.msa-start(); }
+            }
+            if root.stage == 4: AccentButton {
+                s: root.s;
+                icon: Icons.check;
+                label: @tr("Done");
+                clicked => { Launcher.msa-cancel(); }
+            }
+        }
+    }
+}

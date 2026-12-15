@@ -9,7 +9,14 @@
 //! vesper --import PATH (--into INSTANCE | --name NEW) [--with-worlds] [--with-screenshots]
 //!        [--with-mod-data] [--all] [--link|--copy] [--no-vesper] [--yes]
 //! vesper --instance INSTANCE [--launch] [--exit-after-title] [--offline PLAYER] [--timeout SECS]
+//! vesper --list-accounts
+//! vesper --msa-selftest [--save]
 //! ```
+//!
+//! `--msa-selftest` runs Vesper's Microsoft sign-in against the real Microsoft/Xbox/Mojang endpoints
+//! (device code: open the printed URL, enter the code) and prints the profile it gets; tokens are
+//! only printed as lengths. It needs a client id (build-time `VESPER_MSA_CLIENT_ID` or
+//! `msa_client_id` in settings.json) and refuses to run without one. `--save` keeps the account.
 //!
 //! `--import` without `--yes` prints the plan only. `--into` merges into an existing instance (by
 //! folder id or unique name) after zipping it to `<data>/backups/` (rules: `vesper_import::merge`);
@@ -39,7 +46,7 @@ use vesper_core::settings::Settings;
 use vesper_mods::resolve::Request;
 
 pub fn wants_cli(args: &[String]) -> bool {
-    args.iter().any(|a| matches!(a.as_str(), "--create-instance" | "--list-instances" | "--version" | "--detect-launchers" | "--import-dry-run" | "--import" | "--instance"))
+    args.iter().any(|a| matches!(a.as_str(), "--create-instance" | "--list-instances" | "--version" | "--detect-launchers" | "--import-dry-run" | "--import" | "--instance" | "--msa-selftest" | "--list-accounts"))
 }
 
 fn value(args: &[String], flag: &str) -> Option<String> {
@@ -101,6 +108,24 @@ pub fn run(args: &[String]) -> i32 {
             out.line(&format!("{}\t{} {}\t{}", i.id, i.config.loader.label(), i.config.game_version, i.dirs.root.display()));
         }
         return 0;
+    }
+
+    if args.iter().any(|a| a == "--list-accounts") {
+        let reg = vesper_auth::accounts::Registry::load(&dirs.root);
+        for e in &reg.accounts {
+            let id = e.id();
+            out.line(&format!(
+                "ACCOUNT {id}\t{}\t{:?}{}{}",
+                if e.name.is_empty() { "-" } else { &e.name },
+                e.source,
+                if reg.active.as_deref() == Some(id.as_str()) { "\tactive" } else { "" },
+                if e.needs_sign_in { "\tneeds-sign-in" } else { "" }
+            ));
+        }
+        return 0;
+    }
+    if args.iter().any(|a| a == "--msa-selftest") {
+        return msa_selftest(&out, &engine, args.iter().any(|a| a == "--save"));
     }
 
     if args.iter().any(|a| a == "--detect-launchers") {
@@ -315,9 +340,69 @@ fn import_dry_run(out: &Out, engine: &Engine, path: &std::path::Path, offline: b
     0
 }
 
-/// Installs the game for `inst`, launches it (Modrinth App login or `--offline NAME`), waits for the
+/// Vesper's Microsoft sign-in against the real endpoints, for manual checks once the app id is
+/// registered and approved. Prints lengths and flags only, never tokens.
+fn msa_selftest(out: &Out, engine: &Engine, save: bool) -> i32 {
+    let client = match engine::msa_client(&engine.settings) {
+        Ok(c) => c,
+        Err(e) => {
+            out.line(&format!("MSA_NOT_CONFIGURED {e}"));
+            out.line("HINT build with VESPER_MSA_CLIENT_ID=<Vesper's own Entra app id>, or set msa_client_id in settings.json");
+            return 2;
+        }
+    };
+    out.line(&format!("STEP client id {}", client.client_id.as_str()));
+    let dc = match client.request_code() {
+        Ok(d) => d,
+        Err(e) => {
+            out.line(&format!("FAIL devicecode {e:?} :: {}", engine::msa_message(&e)));
+            return 1;
+        }
+    };
+    out.line(&format!("CODE {} at {} (expires in {} s, polling every {} s)", dc.user_code, dc.open_url(), dc.expires_in, dc.interval));
+    let cancel = AtomicBool::new(false);
+    let r = client.finish_sign_in(&dc, &cancel, &vesper_auth::msa::real_sleep, &vesper_core::now_unix, &|s| {
+        if !matches!(s, vesper_auth::msa::Stage::WaitingForUser { .. }) {
+            out.line(&format!("STAGE {s:?}"));
+        }
+    });
+    match r {
+        Ok(signed) => {
+            let s = &signed.session;
+            out.line(&format!(
+                "PROFILE {} {} owns_game={} xuid={} skin={} mc_token_len={} valid_min={} refresh_len={}",
+                s.profile.name,
+                s.profile.id,
+                s.owns_game,
+                s.xuid.is_some(),
+                s.profile.skin_url.is_some(),
+                s.access_token.len(),
+                (s.expires_at - vesper_core::now_unix()) / 60,
+                signed.refresh_token.len()
+            ));
+            if save {
+                let store = engine::secret_store(&engine.dirs.root);
+                match vesper_auth::accounts::save_sign_in(&engine.dirs.root, store.as_ref(), &signed, vesper_core::now_unix()) {
+                    Ok(e) => out.line(&format!("SAVED {} (secrets in {})", e.name, store.name())),
+                    Err(e) => {
+                        out.line(&format!("FAIL save {e:?}"));
+                        return 1;
+                    }
+                }
+            }
+            out.line("DONE code 0");
+            0
+        }
+        Err(e) => {
+            out.line(&format!("FAIL {e:?} :: {}", engine::msa_message(&e)));
+            1
+        }
+    }
+}
+
+/// Installs the game for `inst`, launches it (the selected account or `--offline NAME`), waits for the
 /// title screen; with `--exit-after-title` closes it 3 s later. 0 = title screen reached.
-fn launch_and_wait(out: &Out, engine: &Engine, settings: &Settings, inst: &mut vesper_core::instance::Instance, args: &[String], started: Instant, timeout: Duration) -> Result<i32, String> {
+fn launch_and_wait(out: &Out, engine: &Engine, _settings: &Settings, inst: &mut vesper_core::instance::Instance, args: &[String], started: Instant, timeout: Duration) -> Result<i32, String> {
     let cancel = AtomicBool::new(false);
     let last = Mutex::new((Step::Metadata, 0u32));
     let prepared = engine.prepare(inst, &cancel, &|step, p| {
@@ -337,7 +422,7 @@ fn launch_and_wait(out: &Out, engine: &Engine, settings: &Settings, inst: &mut v
             (engine::offline_auth(&player), None)
         }
         None => {
-            let acc = engine::account_for_play(settings.auto_refresh_login, &|s| out.line(&format!("LOGIN {s:?}")))?;
+            let acc = engine::account_for_play(engine, &|s| out.line(&format!("LOGIN {s}")))?;
             out.line(&format!("STEP account {} (login valid {} min)", acc.username, (acc.expires_at - vesper_core::now_unix()) / 60));
             let t = vesper_core::secret::AccessToken::new(acc.access_token.expose().to_owned());
             (acc.into_launch_auth(), Some(t))

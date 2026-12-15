@@ -145,6 +145,7 @@ export component SettingsView inherits Rectangle {
     in-out property <string> query;
     callback search(string);
     callback refresh-login();
+    callback open-accounts();
 
     property <[string]> labels: [@tr("General"), @tr("Launching"), @tr("Account"), @tr("Java"), @tr("Downloads & storage"), @tr("Updates"), @tr("About"),
         @tr("Profile"), @tr("Version"), @tr("Memory & Java"), @tr("Game window"), @tr("Advanced")];
@@ -286,23 +287,25 @@ export component SettingsView inherits Rectangle {
                                 spacing: 12px * root.s;
                                 HorizontalLayout {
                                     spacing: 14px * root.s;
-                                    Avatar { size: 48px * root.s; initial: root.account-initial; ok: root.account-ok; }
+                                    Avatar { size: 48px * root.s; initial: root.account-initial; ok: root.account-ok; head: Launcher.account-head; has-head: Launcher.account-has-head; }
                                     VerticalLayout {
                                         alignment: center;
                                         Text { text: root.account-name; font-family: Tokens.font-family-display; font-weight: Tokens.font-weight-bold; font-size: 18px * root.s; color: Tokens.color-text; }
-                                        Text { text: root.account-ok ? @tr("Signed in through the Modrinth App · valid for {}", root.login-left) : @tr("Login needs a refresh"); font-size: 12.5px * root.s; color: root.account-ok ? Tokens.color-text-muted : Tokens.color-warning; }
+                                        Text { text: root.account-ok ? @tr("{} · valid for {}", Launcher.account-source, root.login-left) : @tr("Login needs a refresh"); font-size: 12.5px * root.s; color: root.account-ok ? Tokens.color-text-muted : Tokens.color-warning; }
                                     }
                                     Rectangle { }
                                     VerticalLayout { alignment: center; SecondaryButton { button-height: 40px * root.s; font-size: 13px * root.s; icon: Icons.refresh-cw; label: @tr("Refresh now"); clicked => { root.refresh-login(); } } }
+                                    VerticalLayout { alignment: center; SecondaryButton { button-height: 40px * root.s; font-size: 13px * root.s; icon: Icons.users; label: @tr("Manage accounts"); clicked => { root.open-accounts(); } } }
                                 }
                                 ProgressBar { value: root.account-ok ? root.login-fraction : 0; }
                                 Text { text: root.status-text; font-size: 12.5px * root.s; color: Tokens.color-text-secondary; wrap: word-wrap; }
                             }
                         }
-                        FieldRow { s: root.s; icon: Icons.refresh-cw; title: @tr("Refresh the login automatically"); help: @tr("When it runs out, Vesper starts the Modrinth App minimised for a few seconds so it renews the login, then closes it."); control-width: 60px;
+                        FieldRow { s: root.s; icon: Icons.refresh-cw; title: @tr("Refresh the login automatically"); help: @tr("Microsoft accounts renew silently before Play. For the Modrinth App account, Vesper starts the Modrinth App minimised for a few seconds, then closes it."); control-width: 60px;
                             HorizontalLayout { alignment: end; Toggle { label: @tr("Auto refresh"); checked <=> Launcher.s-auto-refresh; toggled => { Launcher.settings-changed(); } } }
                         }
-                        FieldRow { s: root.s; icon: Icons.shield-check; title: @tr("Read-only"); help: @tr("Vesper reads the Modrinth App's login and never changes it. No Microsoft sign-in, tokens never leave this computer."); control-width: 0px; }
+                        FieldRow { s: root.s; icon: Icons.user; title: @tr("Microsoft sign-in"); help: Launcher.msa-client-note; control-width: 0px; }
+                        FieldRow { s: root.s; icon: Icons.shield-check; title: @tr("Where sign-ins are kept"); help: @tr("{}. Tokens stay on this computer and never go into settings files or logs. The Modrinth App account is only read, never changed.", Launcher.msa-store); control-width: 0px; }
                         FieldRow { s: root.s; icon: Icons.box; title: @tr("Modrinth App"); help: Launcher.modrinth-app; control-width: 0px; }
                     }
 

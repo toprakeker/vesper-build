@@ -30,6 +30,7 @@ pub enum DialogAction {
     RemoveOrphans(Vec<String>),
     ChangeVersion(String),
     ImportPack,
+    RemoveAccount(String),
     Info,
 }
 
@@ -81,6 +82,9 @@ pub struct State {
     pub pending_lines: Arc<Mutex<Vec<String>>>,
     /// The "import from another launcher" modal, while open.
     pub import: Option<crate::import::ImportSession>,
+    /// The Microsoft sign-in dialog's running sign-in.
+    pub msa: Option<crate::account::MsaSession>,
+    pub msa_seq: u64,
 }
 
 pub type Shared = Rc<RefCell<State>>;
@@ -184,6 +188,8 @@ impl State {
             quick_join_pending: None,
             pending_lines: Arc::new(Mutex::new(Vec::new())),
             import: None,
+            msa: None,
+            msa_seq: 0,
         }
     }
 
@@ -343,7 +349,7 @@ pub fn settings_keywords() -> [&'static str; 12] {
     [
         "general genel language dil accent renk color theme tema animation animasyon motion hareket shortcut kısayol",
         "launch başlat minimise küçült close kapat reopen log discord start computer bilgisayar",
-        "account hesap login giriş modrinth refresh yenile token",
+        "account hesap login giriş modrinth microsoft xbox sign in refresh yenile token",
         "java runtime memory bellek ram jvm argument",
         "download indirme cache önbellek folder klasör storage depolama instances data veri import içe aktar launcher prism curseforge modrinth oneclient",
         "update güncelleme channel kanal beta stable version sürüm",

@@ -1,14 +1,22 @@
-//! Account access for Vesper. Phase A: reuse the Minecraft account that is signed in to the
-//! Modrinth App, strictly read-only (see `docs/LOGIN-DECISION.md`).
+//! Account access for Vesper. Two sources:
+//!
+//! - **Microsoft** ([`msa`], [`accounts`], [`store`]): Vesper's own device-code sign-in with its own
+//!   Entra app id (docs/LOGIN-MSA.md). Refresh and Minecraft tokens live in the OS secure store,
+//!   the account list (public data only) in `accounts.json`.
+//! - **Modrinth App** ([`ModrinthAppSource`], [`refresh`]): the account signed in there, strictly
+//!   read-only (docs/LOGIN-DECISION.md).
 //!
 //! Rules this crate keeps:
-//! - never writes to the Modrinth database, never calls Microsoft/Xbox/Mojang auth endpoints;
-//! - never reads the refresh token or the Xbox device key (they are not even selected);
-//! - the access token lives only in [`vesper_core::secret::AccessToken`], which redacts itself.
+//! - never writes to the Modrinth database and never uses its refresh token or Xbox device key;
+//! - never uses another launcher's Microsoft client id;
+//! - tokens live only in [`vesper_core::secret::AccessToken`], which redacts itself.
 
+pub mod accounts;
 mod jwt;
 mod modrinth;
+pub mod msa;
 pub mod refresh;
+pub mod store;
 
 pub use modrinth::ModrinthAppSource;
 pub use vesper_core::secret::AccessToken;

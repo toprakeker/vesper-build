@@ -10,10 +10,10 @@ import "fonts/Poppins-Medium.ttf";
 import "fonts/Poppins-SemiBold.ttf";
 import "fonts/Poppins-Bold.ttf";
 import { Icons, Icon, SolidIcon, Glass, IconButton, NavLink, Avatar, Skeleton } from "widgets.slint";
-import { InstanceData, ModData, NewsData, ContentItem, BrowseItem, VersionOption, PresetData, PresetHeader, WorldData, ShotData, LogLine, RuntimeData, OptionalData, ImportLauncher, ImportSource, ImportRow } from "data.slint";
+import { InstanceData, ModData, NewsData, ContentItem, BrowseItem, VersionOption, PresetData, PresetHeader, WorldData, ShotData, LogLine, RuntimeData, OptionalData, ImportLauncher, ImportSource, ImportRow, AccountRow } from "data.slint";
 import { HomePage } from "home.slint";
 import { FrameKind, WindowControls, TitleBarArea, WindowRim } from "window/frame.slint";
-import { AccountPage } from "pages.slint";
+import { AccountPage, MsaModal } from "account.slint";
 import { Launcher, Theme } from "state.slint";
 import { InstancesView } from "instances.slint";
 import { ContentView } from "content.slint";
@@ -23,7 +23,7 @@ import { OnboardingModal } from "onboarding.slint";
 import { ImportModal } from "import.slint";
 import { DialogLayer, TaskCard } from "dialogs.slint";
 
-export { InstanceData, ModData, NewsData, ContentItem, BrowseItem, VersionOption, PresetData, PresetHeader, WorldData, ShotData, LogLine, RuntimeData, OptionalData, ImportLauncher, ImportSource, ImportRow, Launcher, Theme }
+export { InstanceData, ModData, NewsData, ContentItem, BrowseItem, VersionOption, PresetData, PresetHeader, WorldData, ShotData, LogLine, RuntimeData, OptionalData, ImportLauncher, ImportSource, ImportRow, AccountRow, Launcher, Theme }
 
 // A page slot: cross-fades and slides by its distance from the current page, on the critically
 // damped `page` spring (no overshoot). Pages to the right enter from the right and leave to it.
@@ -75,7 +75,7 @@ export component AppWindow inherits Window {
     in property <string> account-initial: "?";
     in property <bool> account-ok: false;
     in property <bool> loading: true;
-    in property <string> status-text: "Looking for your Modrinth App account";
+    in property <string> status-text: "Looking for your account";
     in property <string> login-left: "";
     in property <float> login-fraction: 0;
     in property <bool> can-play: false;
@@ -92,9 +92,9 @@ export component AppWindow inherits Window {
     in property <int> mods-enabled;
     in property <bool> news-loading: false;
     in property <[NewsData]> news: [
-        { tag: "Launcher", date: "Dec 12", title: @tr("Vesper plays on its own now"), body: @tr("Play installs Minecraft, Fabric and Java by itself and starts the game with your Modrinth App login.") },
+        { tag: "Account", date: "Dec 15", title: @tr("Sign in with Microsoft"), body: @tr("Add your Minecraft account right in Vesper and switch between accounts. The Modrinth App account still works too.") },
+        { tag: "Launcher", date: "Dec 12", title: @tr("Vesper plays on its own now"), body: @tr("Play installs Minecraft, Fabric and Java by itself and starts the game with your account.") },
         { tag: "Mods", date: "Dec 12", title: @tr("Mods, packs and shaders from Modrinth"), body: @tr("Search, pick a version and install with every dependency checked. Updates in one click.") },
-        { tag: "Client", date: "Dec 12", title: @tr("Music widget and player hero"), body: @tr("The Vesper menu shows what is playing and your own skin in the centre.") },
     ];
     // Instances live in the Launcher global (filled from disk by Rust).
     property <[InstanceData]> instances: Launcher.instances;
@@ -264,6 +264,7 @@ export component AppWindow inherits Window {
             login-left: root.login-left;
             login-fraction: root.login-fraction;
             refresh-login => { Launcher.refresh-login(); }
+            open-accounts => { root.page = 4; }
             frost: root.frost;
             frost-width: root.width;
             frost-height: root.height;
@@ -321,6 +322,7 @@ export component AppWindow inherits Window {
         frost-height: root.height;
     }
     ImportModal { s: root.s; top-inset: root.bar-h; frost: root.frost; frost-width: root.width; frost-height: root.height; }
+    MsaModal { s: root.s; top-inset: root.bar-h; frost: root.frost; frost-width: root.width; frost-height: root.height; }
     DialogLayer { s: root.s; top-inset: root.bar-h; frost: root.frost; frost-width: root.width; frost-height: root.height; }
 
     // Keyboard shortcuts (active while no text field has focus).
@@ -331,6 +333,7 @@ export component AppWindow inherits Window {
         key-pressed(e) => {
             if (e.text == Key.Escape) {
                 if (Launcher.dialog != 0) { Launcher.dialog-cancel(); return accept; }
+                if (Launcher.msa-open) { Launcher.msa-cancel(); return accept; }
                 if (Launcher.import-open) { Launcher.import-cancel(); return accept; }
                 if (Launcher.review-open) { Launcher.review-cancel(); return accept; }
                 if (Launcher.browser-open) { Launcher.browser-open = false; return accept; }
@@ -468,7 +471,7 @@ export component AppWindow inherits Window {
                     VerticalLayout {
                         alignment: center;
                         if root.loading: Skeleton { width: 36px * root.s; height: 36px * root.s; border-radius: 10px * root.s; }
-                        if !root.loading: Avatar { size: 36px * root.s; initial: root.account-initial; ok: root.account-ok; }
+                        if !root.loading: Avatar { size: 36px * root.s; initial: root.account-initial; ok: root.account-ok; head: Launcher.account-head; has-head: Launcher.account-has-head; }
                     }
                     VerticalLayout {
                         alignment: center;

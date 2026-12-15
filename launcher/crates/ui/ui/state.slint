@@ -2,7 +2,7 @@
 // theme (accent colour, motion). Pages read and write these directly; Rust owns the logic.
 
 import { Tokens } from "tokens.slint";
-import { InstanceData, ContentItem, BrowseItem, VersionOption, PresetData, PresetHeader, WorldData, ShotData, LogLine, RuntimeData, OptionalData, ImportLauncher, ImportSource, ImportRow } from "data.slint";
+import { InstanceData, ContentItem, BrowseItem, VersionOption, PresetData, PresetHeader, WorldData, ShotData, LogLine, RuntimeData, OptionalData, ImportLauncher, ImportSource, ImportRow, AccountRow } from "data.slint";
 
 export global Theme {
     in-out property <color> accent: Tokens.color-accent;
@@ -103,6 +103,29 @@ export global Launcher {
     in property <float> import-progress;
     in property <string> import-progress-label;
     in property <string> import-progress-detail;
+
+    // ---- Accounts ----
+    in property <[AccountRow]> accounts;
+    // The active account's skin head (title bar chip, account page).
+    in property <image> account-head;
+    in property <bool> account-has-head;
+    in property <string> account-source;
+    // This build (or settings.json) has a Microsoft app id.
+    in property <bool> msa-configured;
+    in property <string> msa-client-note;
+    in property <string> msa-store;
+    // Microsoft sign-in dialog. Stage: 0 asking for a code, 1 waiting for the code to be entered,
+    // 2 signing in to Xbox, 3 checking the game, 4 done, 5 error.
+    in-out property <bool> msa-open;
+    in property <int> msa-stage;
+    in property <string> msa-code;
+    in property <string> msa-link;
+    in property <string> msa-expires;
+    in property <bool> msa-copied;
+    in property <string> msa-error-title;
+    in property <string> msa-error-body;
+    in property <string> msa-done-name;
+    in property <string> msa-done-initial;
 
     // ---- Logs ----
     in-out property <bool> logs-open;
@@ -226,6 +249,14 @@ export global Launcher {
     callback pick-cover();
     callback settings-search(string);
     callback refresh-login();
+    callback msa-start();
+    callback msa-copy-code();
+    callback msa-open-link();
+    callback msa-cancel();
+    callback account-activate(string);
+    callback account-remove(string);
+    callback account-sign-in-again(string);
+    callback use-modrinth-account();
     // 0 = into a new instance, 1 = settings only into the selected instance.
     callback open-import(int);
     callback import-select-launcher(int);

@@ -50,7 +50,7 @@ pub fn setup(app: &AppWindow) -> Result<(), Box<dyn std::error::Error>> {
         None => t("Not found on this computer", "Bu bilgisayarda bulunamadı").to_string(),
     }));
     l.set_game_versions(strings(vec!["1.21.11".to_string()]));
-    crate::load_account_async(app, settings.auto_refresh_login);
+    crate::load_account_async(app);
     content::load_content(app, &shared);
     content::check_updates(app, &shared, true);
     load_game_versions(app, &shared);
@@ -195,6 +195,16 @@ pub fn setup(app: &AppWindow) -> Result<(), Box<dyn std::error::Error>> {
     on!(app, shared, on_pick_cover, |_a, _s| {});
     on!(app, shared, on_refresh_login, |a, s| { refresh_login(a, s); });
 
+    // ---- Accounts + Microsoft sign-in ----
+    on!(app, shared, on_msa_start, |a, s| { crate::account::start_sign_in(a, s); });
+    on!(app, shared, on_msa_cancel, |a, s| { crate::account::close_sign_in(a, s); });
+    on!(app, shared, on_msa_copy_code, |a, s| { crate::account::copy_code(a, s); });
+    on!(app, shared, on_msa_open_link, |a, s| { crate::account::open_link(a, s); });
+    on!(app, shared, on_account_activate, |a, s, id: slint::SharedString| { crate::account::activate(a, s, &id); });
+    on!(app, shared, on_account_remove, |a, s, id: slint::SharedString| { crate::account::ask_remove(a, s, &id); });
+    on!(app, shared, on_account_sign_in_again, |a, s, _id: slint::SharedString| { crate::account::start_sign_in(a, s); });
+    on!(app, shared, on_use_modrinth_account, |a, s| { crate::account::use_modrinth(a, s); });
+
     // ---- Import from another launcher ----
     on!(app, shared, on_open_import, |a, s, mode: i32| { crate::import::open(a, s, mode); });
     on!(app, shared, on_import_select_launcher, |a, s, i: i32| { crate::import::select_launcher(a, s, i); });
@@ -208,10 +218,9 @@ pub fn setup(app: &AppWindow) -> Result<(), Box<dyn std::error::Error>> {
     on!(app, shared, on_import_cancel, |a, s| { crate::import::cancel(a, s); });
 
     let weak = app.as_weak();
-    let sh = shared.clone();
     app.on_refresh_account(move || {
         if let Some(app) = weak.upgrade() {
-            crate::load_account_async(&app, sh.borrow().engine.settings.auto_refresh_login);
+            crate::load_account_async(&app);
         }
     });
     let weak = app.as_weak();
@@ -280,6 +289,11 @@ fn confirm(app: &AppWindow, shared: &Shared, action: DialogAction, title: &str, 
     shared.borrow_mut().dialog = Some(action);
 }
 
+/// Confirm dialog for other modules (accounts).
+pub(crate) fn confirm_dialog(app: &AppWindow, shared: &Shared, action: DialogAction, title: &str, body: &str, confirm_label: &str, danger: bool) {
+    confirm(app, shared, action, title, body, confirm_label, danger, Vec::new());
+}
+
 fn close_dialog(app: &AppWindow, shared: &Shared) {
     shared.borrow_mut().dialog = None;
     app.global::<Launcher>().set_dialog(0);
@@ -337,6 +351,10 @@ fn dialog_accept(app: &AppWindow, shared: &Shared) {
             import_pack(app, shared, input);
             return;
         }
+        DialogAction::RemoveAccount(id) => {
+            crate::account::remove_confirmed(app, shared, &id);
+            return;
+        }
         DialogAction::Info => return,
     };
     match res {
@@ -392,7 +410,7 @@ fn settings_changed(app: &AppWindow, shared: &Shared) {
         push_instances(app, &st);
         content::push_content(app, &st);
         drop(st);
-        crate::load_account_async(app, s.auto_refresh_login);
+        crate::load_account_async(app);
         refresh_runtimes(app, shared);
         shared.borrow_mut().presets.clear();
     }
@@ -657,7 +675,17 @@ fn refresh_login(app: &AppWindow, shared: &Shared) {
     if app.global::<Launcher>().get_busy() {
         return;
     }
-    let _ = shared;
+    // A Microsoft account renews itself (MSA refresh -> Xbox -> Minecraft), no Modrinth App needed.
+    let root = shared.borrow().dirs().root.clone();
+    let reg = vesper_auth::accounts::Registry::load(&root);
+    if let Some(e) = reg.active_entry().filter(|e| e.source == vesper_auth::accounts::Source::Microsoft) {
+        if e.needs_sign_in {
+            crate::account::start_sign_in(app, shared);
+        } else {
+            crate::account::refresh_microsoft(app, shared, e.uuid.clone());
+        }
+        return;
+    }
     set_busy(app, t("Refreshing login", "Giriş yenileniyor"), t("Opening the Modrinth App minimised", "Modrinth App küçültülmüş açılıyor"), 0.0, false);
     let weak = app.as_weak();
     let weak2 = weak.clone();
@@ -684,7 +712,7 @@ fn refresh_login(app: &AppWindow, shared: &Shared) {
                 Ok(name) => toast(app, 0, t("Login renewed", "Giriş yenilendi"), &tf!("{} is good for another day.", "{} bir gün daha geçerli.", name)),
                 Err(e) => toast(app, 1, t("Could not refresh the login", "Giriş yenilenemedi"), &tf!("{}. Open the Modrinth App and check you are signed in.", "{}. Modrinth App'i açıp giriş yaptığını kontrol et.", e)),
             }
-            crate::load_account_async(app, true);
+            crate::load_account_async(app);
         },
     );
 }

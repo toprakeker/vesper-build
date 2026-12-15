@@ -337,19 +337,32 @@ export component Skeleton inherits Rectangle {
     }
 }
 
-// Square avatar with initials (the real skin head arrives with the account API).
+// Square avatar: the player's skin head (face + hat layer, pixel-sharp) or their initial.
 export component Avatar inherits Rectangle {
     in property <string> initial;
     in property <bool> ok: true;
     in property <length> size: 36px;
     in property <bool> show-status: true;
+    in property <image> head;
+    in property <bool> has-head: false;
     width: root.size;
     height: root.size;
     border-radius: root.size * 0.28;
     background: @linear-gradient(135deg, Tokens.color-stroke-strong 0%, Tokens.color-dusk 100%);
     border-width: 1px;
     border-color: Tokens.color-glass-rim;
-    Text {
+    if root.has-head: Rectangle {
+        border-radius: root.size * 0.28;
+        clip: true;
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: root.head;
+            image-fit: fill;
+            image-rendering: pixelated;
+        }
+    }
+    if !root.has-head: Text {
         text: root.initial;
         font-family: Tokens.font-family-display;
         font-weight: Tokens.font-weight-bold;

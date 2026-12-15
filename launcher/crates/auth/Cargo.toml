@@ -1,6 +1,6 @@
 [package]
 name = "vesper-auth"
-description = "Read-only reuse of the Minecraft account signed in to the Modrinth App"
+description = "Minecraft accounts: Vesper's own Microsoft sign-in and the Modrinth App account (read-only)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -16,6 +16,10 @@ directories.workspace = true
 base64.workspace = true
 tempfile.workspace = true
 rusqlite = { version = "0.37", features = ["bundled"] }
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+# OS secure store. Each feature only builds on its own OS: Credential Manager (Windows), Keychain
+# (macOS), Secret Service over zbus (pure Rust, no libdbus) elsewhere.
+keyring = { version = "3.6", default-features = false, features = ["apple-native", "windows-native", "async-secret-service", "async-io", "crypto-rust"] }
 
 [dev-dependencies]
 tempfile.workspace = true

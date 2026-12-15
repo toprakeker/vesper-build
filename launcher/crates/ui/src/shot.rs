@@ -4,7 +4,7 @@
 
 use crate::app::{self, ss, strings};
 use crate::{
-    AppWindow, BrowseItem, ContentItem, ImportLauncher, ImportRow, ImportSource, InstanceData, Launcher, LogLine, OptionalData, PresetData,
+    AccountRow, AppWindow, BrowseItem, ContentItem, ImportLauncher, ImportRow, ImportSource, InstanceData, Launcher, LogLine, OptionalData, PresetData,
     PresetHeader, RuntimeData, VersionOption, images,
 };
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
@@ -71,6 +71,85 @@ fn item(id: &str, title: &str, version: &str, desc: &str, update: &str, dep: boo
     }
 }
 
+/// A made-up 8x8 face (not anyone's real skin), scaled up like a real head.
+fn demo_head(hair: [u8; 3], skin: [u8; 3], eyes: [u8; 3]) -> slint::Image {
+    let mut img = image::RgbaImage::from_pixel(8, 8, image::Rgba([skin[0], skin[1], skin[2], 255]));
+    for x in 0..8 {
+        for y in 0..2 {
+            img.put_pixel(x, y, image::Rgba([hair[0], hair[1], hair[2], 255]));
+        }
+    }
+    img.put_pixel(0, 2, image::Rgba([hair[0], hair[1], hair[2], 255]));
+    img.put_pixel(7, 2, image::Rgba([hair[0], hair[1], hair[2], 255]));
+    for (x, c) in [(1, [255, 255, 255]), (2, eyes), (5, eyes), (6, [255, 255, 255])] {
+        img.put_pixel(x, 4, image::Rgba([c[0], c[1], c[2], 255]));
+    }
+    for x in 3..5 {
+        img.put_pixel(x, 5, image::Rgba([skin[0] / 2 + 40, skin[1] / 2 + 20, skin[2] / 2, 255]));
+    }
+    for x in 2..6 {
+        img.put_pixel(x, 6, image::Rgba([110, 60, 50, 255]));
+    }
+    let big = image::imageops::resize(&img, 64, 64, image::imageops::FilterType::Nearest);
+    slint::Image::from_rgba8(images::rgba_pixels(big))
+}
+
+fn account_rows(configured: bool) -> Vec<AccountRow> {
+    let toprak = demo_head([52, 34, 24], [196, 146, 112], [40, 70, 160]);
+    let alt = demo_head([210, 180, 90], [230, 190, 160], [60, 120, 60]);
+    let mut rows = vec![
+        AccountRow { id: ss("u1"), name: ss("Toprak"), initial: ss("T"), detail: ss("Microsoft account"), source: 0, active: true, needs_sign_in: false, head: toprak, has_head: true },
+        AccountRow { id: ss("u2"), name: ss("VesperAlt"), initial: ss("V"), detail: ss("Microsoft account"), source: 0, active: false, needs_sign_in: true, head: alt, has_head: true },
+        AccountRow { id: ss("modrinth"), name: ss("Toprak"), initial: ss("T"), detail: ss("From the Modrinth App"), source: 1, active: false, needs_sign_in: false, head: Default::default(), has_head: false },
+    ];
+    if !configured {
+        rows.retain(|r| r.source == 1);
+        rows[0].active = true;
+    }
+    rows
+}
+
+fn accounts_demo(a: &AppWindow, configured: bool) {
+    let l = a.global::<Launcher>();
+    l.set_accounts(model(account_rows(configured)));
+    l.set_msa_configured(configured);
+    l.set_msa_store(ss("Windows Credential Manager"));
+    if configured {
+        l.set_account_head(account_rows(true)[0].head.clone());
+        l.set_account_has_head(true);
+        l.set_account_source(ss("Microsoft account"));
+        l.set_msa_client_note(ss("Vesper's own Microsoft app (built in). Device-code sign-in, no password ever reaches Vesper."));
+        a.set_account_name(ss("Toprak"));
+        a.set_account_initial(ss("T"));
+    } else {
+        l.set_account_has_head(false);
+        l.set_account_source(ss("From the Modrinth App"));
+        l.set_msa_client_note(ss("Not configured in this build. Microsoft accounts cannot be added until Vesper's Microsoft app is approved."));
+        a.set_account_name(ss("Toprak"));
+        a.set_account_initial(ss("T"));
+    }
+}
+
+fn msa_dialog(a: &AppWindow, stage: i32) {
+    let l = a.global::<Launcher>();
+    l.set_msa_code(ss("HQ4BX7RK"));
+    l.set_msa_link(ss("microsoft.com/link"));
+    l.set_msa_expires(ss("14 min left"));
+    l.set_msa_copied(false);
+    l.set_msa_done_name(ss("Toprak"));
+    l.set_msa_done_initial(ss("T"));
+    l.set_msa_stage(stage);
+    l.set_msa_open(true);
+}
+
+fn msa_error(a: &AppWindow, e: vesper_auth::msa::MsaError) {
+    let m = e.user_message(false);
+    let l = a.global::<Launcher>();
+    l.set_msa_error_title(ss(m.title));
+    l.set_msa_error_body(ss(m.body));
+    msa_dialog(a, 5);
+}
+
 fn demo(app: &AppWindow) {
     crate::i18n::set_language("en");
     let l = app.global::<Launcher>();
@@ -115,6 +194,7 @@ fn demo(app: &AppWindow) {
     l.set_update_status(ss("Up to date (0.2.0)."));
     l.set_quick_join(ss("lobby.minecraft.toprakeker.com"));
     app::push_settings(app, &vesper_core::settings::Settings { language: "en".into(), ..Default::default() });
+    accounts_demo(app, true);
     l.set_browse_results(model(
         [
             ("Sodium", "jellysquid3", "The fastest and most compatible rendering optimization mod for Minecraft.", "86.9M", true, "optimization"),
@@ -284,6 +364,7 @@ fn reset_overlays(a: &AppWindow) {
     l.set_onboarding_open(false);
     l.set_import_open(false);
     l.set_dialog(0);
+    l.set_msa_open(false);
     l.set_busy(false);
     l.set_game_running(false);
     a.set_launching(false);
@@ -373,6 +454,40 @@ const STEPS: &[Step] = &[
     ("settings-memory", |a| a.set_settings_section(9)),
     ("settings-advanced", |a| a.set_settings_section(11)),
     ("account", |a| {
+        a.set_settings_section(0);
+        a.set_page(4);
+    }),
+    // Microsoft sign-in: code, Xbox step, done, errors; then a build without a client id.
+    ("account-signin-code", |a| msa_dialog(a, 1)),
+    ("account-signin-code-copied", |a| a.global::<Launcher>().set_msa_copied(true)),
+    ("account-signin-requesting", |a| msa_dialog(a, 0)),
+    ("account-signin-xbox", |a| msa_dialog(a, 2)),
+    ("account-signin-ownership", |a| msa_dialog(a, 3)),
+    ("account-signin-done", |a| msa_dialog(a, 4)),
+    ("account-signin-error-child", |a| msa_error(a, vesper_auth::msa::MsaError::XErr(vesper_auth::msa::error::XERR_CHILD))),
+    ("account-signin-error-not-approved", |a| msa_error(a, vesper_auth::msa::MsaError::AppNotApproved)),
+    ("account-signin-error-no-game", |a| msa_error(a, vesper_auth::msa::MsaError::NoGame)),
+    ("account-remove-confirm", |a| {
+        reset_overlays(a);
+        let l = a.global::<Launcher>();
+        l.set_dialog_title(ss("Remove VesperAlt?"));
+        l.set_dialog_body(ss("Vesper forgets this sign-in and deletes its tokens from this computer. You can add the account again any time."));
+        l.set_dialog_confirm(ss("Remove"));
+        l.set_dialog_danger(true);
+        l.set_dialog_list(strings(Vec::new()));
+        l.set_dialog(2);
+    }),
+    ("account-not-configured", |a| {
+        reset_overlays(a);
+        accounts_demo(a, false);
+        a.set_page(4);
+    }),
+    ("settings-account-not-configured", |a| {
+        a.set_settings_section(2);
+        a.set_page(3);
+    }),
+    ("account-restore", |a| {
+        accounts_demo(a, true);
         a.set_settings_section(0);
         a.set_page(4);
     }),

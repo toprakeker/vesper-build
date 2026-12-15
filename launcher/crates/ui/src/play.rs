@@ -9,7 +9,6 @@ use slint::{ComponentHandle, ModelRc, VecModel};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use vesper_auth::refresh::Stage;
 use vesper_core::install::{Step, overall_fraction};
 use vesper_core::run::{GameEvent, Redactor};
 use vesper_core::settings::LaunchBehaviour;
@@ -68,7 +67,6 @@ pub fn play(app: &AppWindow, shared: &Shared, quick_join: Option<String>) {
         crate::content::open_onboarding(app, shared);
         return;
     }
-    let auto_refresh = st.engine.settings.auto_refresh_login;
     let engine = st.engine.clone();
     let cancel = Arc::new(AtomicBool::new(false));
     st.cancel = Some(cancel.clone());
@@ -87,7 +85,7 @@ pub fn play(app: &AppWindow, shared: &Shared, quick_join: Option<String>) {
     let shared_lines = shared.borrow().pending_lines.clone();
     let weak2 = weak.clone();
     std::thread::spawn(move || {
-        let result = run_play(&weak2, engine, inst, auto_refresh, quick_join, cancel, shared_lines);
+        let result = run_play(&weak2, engine, inst, quick_join, cancel, shared_lines);
         post(&weak2, move |app| finished_preparing(app, result));
     });
 }
@@ -151,20 +149,13 @@ fn run_play(
     weak: &slint::Weak<AppWindow>,
     engine: Engine,
     mut inst: vesper_core::instance::Instance,
-    auto_refresh: bool,
     quick_join: Option<String>,
     cancel: Arc<AtomicBool>,
     lines: Arc<Mutex<Vec<String>>>,
 ) -> Result<Started, String> {
     // 1. Login
-    let account = engine::account_for_play(auto_refresh, &|stage| {
-        let detail = match stage {
-            Stage::ClosingRunningApp => t("Restarting the Modrinth App to renew your login", "Girişi yenilemek için Modrinth App yeniden başlatılıyor").to_string(),
-            Stage::StartingApp => t("Opening the Modrinth App minimised to renew your login", "Girişi yenilemek için Modrinth App küçültülmüş açılıyor").to_string(),
-            Stage::Waiting { waited_secs } => tf!("Waiting for the Modrinth App to renew the login ({} s)", "Modrinth App'in girişi yenilemesi bekleniyor ({} sn)", waited_secs),
-            Stage::ClosingApp => t("Login renewed, closing the Modrinth App", "Giriş yenilendi, Modrinth App kapatılıyor").to_string(),
-        };
-        progress(weak, t("Refreshing login", "Giriş yenileniyor").into(), detail, 0.02);
+    let account = engine::account_for_play(&engine, &|detail| {
+        progress(weak, t("Checking your login", "Giriş kontrol ediliyor").into(), detail, 0.02);
     })?;
     let token_copy = vesper_core::secret::AccessToken::new(account.access_token.expose().to_owned());
     let username = account.username.clone();
@@ -269,7 +260,7 @@ fn run_play(
 }
 
 fn finished_preparing(app: &AppWindow, result: Result<Started, String>) {
-    crate::load_account_async(app, true);
+    crate::load_account_async(app);
     crate::SHARED.with(|s| {
         let Some(shared) = s.borrow().clone() else { return };
         let mut st = shared.borrow_mut();

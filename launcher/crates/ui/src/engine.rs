@@ -1,11 +1,15 @@
-//! Everything Play needs, without UI: account (with the Modrinth App auto-refresh), the default
+//! Everything Play needs, without UI: account (Microsoft sign-in or the Modrinth App), the default
 //! content template, game install and the launch command. Used by the window and by the headless
 //! CLI mode (`--create-instance ... --launch`).
 
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, OnceLock};
+use vesper_auth::accounts::{self, LaunchStep, Registry};
+use vesper_auth::msa::{self, Endpoints, Msa, MsaError, http::UreqTransport};
 use vesper_auth::refresh::{self, ModrinthApp, Stage};
+use vesper_auth::store::SecretStore;
 use vesper_auth::{Account, AccountSource, ModrinthAppSource};
 use vesper_core::download::Progress;
 use vesper_core::http::UreqHttp;
@@ -203,8 +207,60 @@ impl Engine {
     }
 }
 
+/// The secure store for Microsoft sign-ins (probed once per process; see `vesper_auth::store`).
+pub fn secret_store(root: &Path) -> Arc<dyn SecretStore> {
+    static STORE: OnceLock<Arc<dyn SecretStore>> = OnceLock::new();
+    STORE.get_or_init(|| Arc::from(vesper_auth::store::open_default(root))).clone()
+}
+
+/// Vesper's Microsoft sign-in client, or `NotConfigured` when neither the build nor settings.json
+/// has a client id.
+pub fn msa_client(settings: &Settings) -> Result<Msa<UreqTransport>, MsaError> {
+    match msa::client_id(&settings.msa_client_id) {
+        None => Err(MsaError::NotConfigured),
+        Some(Err(e)) => Err(e),
+        Some(Ok((id, _))) => Ok(Msa::new(UreqTransport::default(), Endpoints::live(), id)),
+    }
+}
+
+/// "Title. What to do" in the UI language.
+pub fn msa_message(e: &MsaError) -> String {
+    let m = e.user_message(crate::i18n::is_turkish());
+    format!("{}. {}", m.title, m.body)
+}
+
+/// The account Play uses (Accounts page selection): a Microsoft account (silent refresh when the
+/// token has < 10 min left) or the Modrinth App account. `on` gets progress lines for the UI.
+pub fn account_for_play(engine: &Engine, on: &dyn Fn(String)) -> Result<Account, String> {
+    let root = &engine.dirs.root;
+    let reg = Registry::load(root);
+    match reg.active_entry() {
+        Some(e) if e.source == accounts::Source::Microsoft => {
+            let client = msa_client(&engine.settings).ok();
+            let store = secret_store(root);
+            accounts::launch_microsoft(root, store.as_ref(), client.as_ref(), &e.uuid, vesper_core::now_unix(), false, &|step| {
+                on(match step {
+                    LaunchStep::UsingStoredToken => crate::tf!("Signed in as {}", "{} olarak giriş yapıldı", e.name),
+                    LaunchStep::RefreshingMicrosoft => crate::i18n::t("Renewing the Microsoft sign-in", "Microsoft girişi yenileniyor").into(),
+                    LaunchStep::SigningInToXbox => crate::i18n::t("Signing in to Xbox Live and Minecraft", "Xbox Live ve Minecraft'a giriş yapılıyor").into(),
+                })
+            })
+            .map_err(|err| msa_message(&err))
+        }
+        Some(_) => modrinth_for_play(engine.settings.auto_refresh_login, &|stage| {
+            on(match stage {
+                Stage::ClosingRunningApp => crate::i18n::t("Restarting the Modrinth App to renew your login", "Girişi yenilemek için Modrinth App yeniden başlatılıyor").to_string(),
+                Stage::StartingApp => crate::i18n::t("Opening the Modrinth App minimised to renew your login", "Girişi yenilemek için Modrinth App küçültülmüş açılıyor").to_string(),
+                Stage::Waiting { waited_secs } => crate::tf!("Waiting for the Modrinth App to renew the login ({} s)", "Modrinth App'in girişi yenilemesi bekleniyor ({} sn)", waited_secs),
+                Stage::ClosingApp => crate::i18n::t("Login renewed, closing the Modrinth App", "Giriş yenilendi, Modrinth App kapatılıyor").to_string(),
+            })
+        }),
+        None => Err(crate::i18n::t("No account is selected. Add one on the Accounts page.", "Seçili hesap yok. Hesaplar sayfasından bir hesap ekle.").into()),
+    }
+}
+
 /// Reads the Modrinth App login; refreshes it through the Modrinth App when needed and allowed.
-pub fn account_for_play(auto_refresh: bool, on: &dyn Fn(Stage)) -> Result<Account, String> {
+pub fn modrinth_for_play(auto_refresh: bool, on: &dyn Fn(Stage)) -> Result<Account, String> {
     let src = ModrinthAppSource::discover().map_err(|e| e.to_string())?;
     let acc = src.active_account().map_err(|e| e.to_string())?;
     let now = vesper_core::now_unix();

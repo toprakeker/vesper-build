@@ -157,3 +157,19 @@ export struct ImportRow {
     checked: bool,
     enabled: bool,
 }
+
+// One account in the switcher (Accounts page).
+export struct AccountRow {
+    // "modrinth" or the Minecraft profile uuid.
+    id: string,
+    name: string,
+    initial: string,
+    // "Microsoft account" / "From the Modrinth App"
+    detail: string,
+    // 0 Microsoft, 1 Modrinth App
+    source: int,
+    active: bool,
+    needs-sign-in: bool,
+    head: image,
+    has-head: bool,
+}

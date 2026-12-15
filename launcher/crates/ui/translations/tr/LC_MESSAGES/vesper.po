@@ -4,23 +4,167 @@ msgstr ""
 "Language: tr\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+msgid "Sign-in expired · sign in again"
+msgstr "Girişin süresi doldu · tekrar giriş yap"
+
+msgid "Playing"
+msgstr "Oynuyor"
+
+msgid "Sign in again"
+msgstr "Tekrar giriş yap"
+
+msgid "Use"
+msgstr "Kullan"
+
+msgid "Remove account"
+msgstr "Hesabı kaldır"
+
+msgid "Accounts"
+msgstr "Hesaplar"
+
+msgid "Sign in with your Microsoft account, or use the account from the Modrinth App."
+msgstr "Microsoft hesabınla giriş yap ya da Modrinth App'teki hesabı kullan."
+
+msgid "Minecraft: Java Edition"
+msgstr "Minecraft: Java Edition"
+
+msgid "Checking"
+msgstr "Kontrol ediliyor"
+
+msgid "Signed in"
+msgstr "Giriş yapıldı"
+
+msgid "Needs attention"
+msgstr "İlgi gerekiyor"
+
+msgid "Login"
+msgstr "Giriş"
+
+msgid "valid for {}"
+msgstr "{} geçerli"
+
+msgid "expired"
+msgstr "süresi doldu"
+
+msgid "Refresh now"
+msgstr "Şimdi yenile"
+
+msgid "ALL ACCOUNTS"
+msgstr "TÜM HESAPLAR"
+
+msgid "No accounts yet. Add your Microsoft account below."
+msgstr "Henüz hesap yok. Microsoft hesabını aşağıdan ekle."
+
+msgid "Add Microsoft account"
+msgstr "Microsoft hesabı ekle"
+
+msgid "Use the account from the Modrinth App"
+msgstr "Modrinth App'teki hesabı kullan"
+
+msgid "Microsoft sign-in is not configured in this build"
+msgstr "Bu sürümde Microsoft girişi ayarlı değil"
+
+msgid "How sign-in works"
+msgstr "Giriş nasıl çalışır"
+
+msgid "Get a code"
+msgstr "Kod al"
+
+msgid "Add Microsoft account shows a short code. Vesper never sees your password."
+msgstr "Microsoft hesabı ekle kısa bir kod gösterir. Vesper şifreni hiç görmez."
+
+msgid "Enter it on microsoft.com/link"
+msgstr "Kodu microsoft.com/link sayfasına gir"
+
+msgid "Sign in there with the Microsoft account you play Minecraft with."
+msgstr "Orada Minecraft oynadığın Microsoft hesabıyla giriş yap."
+
+msgid "Vesper checks the game"
+msgstr "Vesper oyunu kontrol eder"
+
+msgid "It signs in to Xbox Live and checks the account owns Minecraft: Java Edition."
+msgstr "Xbox Live'a giriş yapar ve hesapta Minecraft: Java Edition olduğunu kontrol eder."
+
+msgid "Stays signed in"
+msgstr "Giriş açık kalır"
+
+msgid "The sign-in is kept in the system's secure store and renewed silently before you play."
+msgstr "Giriş sistemin güvenli deposunda saklanır ve oynamadan önce sessizce yenilenir."
+
+msgid "The Modrinth App account is read only: Vesper never changes it, and opens the Modrinth App minimised for a few seconds when its login runs out."
+msgstr "Modrinth App hesabı yalnızca okunur: Vesper onu hiç değiştirmez, girişi bitince Modrinth App'i birkaç saniyeliğine küçültülmüş açar."
+
+msgid "Sign in with Microsoft"
+msgstr "Microsoft ile giriş yap"
+
+msgid "Vesper plays as {} now. You can switch accounts any time on this page."
+msgstr "Vesper artık {} olarak oynuyor. Hesabı bu sayfadan istediğin zaman değiştirebilirsin."
+
+msgid "Open microsoft.com/link, enter the code below and sign in with the account you play Minecraft with. Vesper continues on its own."
+msgstr "microsoft.com/link sayfasını aç, aşağıdaki kodu gir ve Minecraft oynadığın hesapla giriş yap. Vesper gerisini kendisi halleder."
+
+msgid "Code"
+msgstr "Kod"
+
+msgid "Microsoft"
+msgstr "Microsoft"
+
+msgid "Xbox Live"
+msgstr "Xbox Live"
+
+msgid "Minecraft"
+msgstr "Minecraft"
+
+msgid "Copied"
+msgstr "Kopyalandı"
+
+msgid "Copy"
+msgstr "Kopyala"
+
+msgid "Open {}"
+msgstr "{} aç"
+
+msgid "Asking Microsoft for a code"
+msgstr "Microsoft'tan kod isteniyor"
+
+msgid "Waiting for the code · {}"
+msgstr "Kod bekleniyor · {}"
+
+msgid "Signing in to Xbox Live"
+msgstr "Xbox Live'a giriş yapılıyor"
+
+msgid "Checking that the account owns Minecraft"
+msgstr "Hesapta Minecraft olduğu kontrol ediliyor"
+
+msgid "Microsoft account · owns Minecraft: Java Edition"
+msgstr "Microsoft hesabı · Minecraft: Java Edition var"
+
+msgid "Cancel"
+msgstr "İptal"
+
+msgid "Close"
+msgstr "Kapat"
+
+msgid "Try again"
+msgstr "Tekrar dene"
+
+msgid "Done"
+msgstr "Tamam"
+
+msgid "Add your Minecraft account right in Vesper and switch between accounts. The Modrinth App account still works too."
+msgstr "Minecraft hesabını doğrudan Vesper'e ekle ve hesaplar arasında geçiş yap. Modrinth App hesabı da çalışmaya devam ediyor."
+
 msgid "Vesper plays on its own now"
 msgstr "Vesper artık oyunu kendisi açıyor"
 
-msgid "Play installs Minecraft, Fabric and Java by itself and starts the game with your Modrinth App login."
-msgstr "Oyna, Minecraft'ı, Fabric'i ve Java'yı kendisi kurar ve oyunu Modrinth App girişinle başlatır."
+msgid "Play installs Minecraft, Fabric and Java by itself and starts the game with your account."
+msgstr "Oyna, Minecraft'ı, Fabric'i ve Java'yı kendisi kurar ve oyunu hesabınla başlatır."
 
 msgid "Mods, packs and shaders from Modrinth"
 msgstr "Modrinth'ten mod, paket ve gölgelendirici"
 
 msgid "Search, pick a version and install with every dependency checked. Updates in one click."
 msgstr "Ara, sürüm seç ve tüm bağımlılıklar kontrol edilerek kur. Güncellemeler tek tıkla."
-
-msgid "Music widget and player hero"
-msgstr "Müzik kartı ve oyuncu görünümü"
-
-msgid "The Vesper menu shows what is playing and your own skin in the centre."
-msgstr "Vesper menüsü çalan müziği ve ortada kendi skin'ini gösteriyor."
 
 msgid "Home"
 msgstr "Ana sayfa"
@@ -40,9 +184,6 @@ msgstr "Ayarlar"
 msgid "Account: {}"
 msgstr "Hesap: {}"
 
-msgid "Signed in"
-msgstr "Giriş yapıldı"
-
 msgid "Action needed"
 msgstr "İşlem gerekli"
 
@@ -60,9 +201,6 @@ msgstr "İçerik ekle"
 
 msgid "From Modrinth, filtered for {}"
 msgstr "Modrinth'ten, {} için filtrelendi"
-
-msgid "Close"
-msgstr "Kapat"
 
 msgid "Search Modrinth"
 msgstr "Modrinth'te ara"
@@ -127,9 +265,6 @@ msgstr "{} ({} öneriyor)"
 msgid "NOTES"
 msgstr "NOTLAR"
 
-msgid "Cancel"
-msgstr "İptal"
-
 msgid "Update {}"
 msgstr "Güncelleme {}"
 
@@ -165,9 +300,6 @@ msgstr "Uyarılar"
 
 msgid "Errors"
 msgstr "Hatalar"
-
-msgid "Copy"
-msgstr "Kopyala"
 
 msgid "Share (mclo.gs)"
 msgstr "Paylaş (mclo.gs)"
@@ -427,62 +559,14 @@ msgstr "Atla"
 msgid "Install selected"
 msgstr "Seçilenleri kur"
 
-msgid "Account"
-msgstr "Hesap"
-
-msgid "Vesper plays with the Minecraft account you use in the Modrinth App. No extra Microsoft sign-in."
-msgstr "Vesper, Modrinth App'te kullandığın Minecraft hesabıyla oynar. Ek Microsoft girişi yok."
-
-msgid "Minecraft: Java Edition"
-msgstr "Minecraft: Java Edition"
-
-msgid "Checking"
-msgstr "Kontrol ediliyor"
-
-msgid "Needs attention"
-msgstr "İlgi gerekiyor"
-
-msgid "Login"
-msgstr "Giriş"
-
-msgid "valid for {}"
-msgstr "{} geçerli"
-
-msgid "expired"
-msgstr "süresi doldu"
-
-msgid "Read-only: Vesper never changes or uploads the Modrinth App's account. When the login runs out, Vesper opens the Modrinth App minimised for a few seconds so it renews it. Tokens stay on this computer."
-msgstr "Salt okunur: Vesper, Modrinth App hesabını asla değiştirmez veya yüklemez. Girişin süresi dolunca Vesper, yenilemesi için Modrinth App'i birkaç saniyeliğine küçültülmüş açar. Anahtarlar bu bilgisayarda kalır."
-
-msgid "Refresh now"
-msgstr "Şimdi yenile"
-
-msgid "How sign-in works"
-msgstr "Giriş nasıl çalışır"
-
-msgid "Sign in once in the Modrinth App"
-msgstr "Modrinth App'te bir kez giriş yap"
-
-msgid "Use the account you already play with. Nothing new to set up."
-msgstr "Zaten oynadığın hesabı kullan. Kurulacak yeni bir şey yok."
-
-msgid "Vesper reads that login"
-msgstr "Vesper bu girişi okur"
-
-msgid "Read-only, straight from the Modrinth App on this computer."
-msgstr "Salt okunur, doğrudan bu bilgisayardaki Modrinth App'ten."
-
-msgid "Vesper keeps it fresh"
-msgstr "Vesper girişi taze tutar"
-
-msgid "Logins last a day. When one runs out, Vesper briefly starts the Modrinth App minimised so it renews the login."
-msgstr "Girişler bir gün sürer. Süresi dolunca Vesper, girişi yenilemesi için Modrinth App'i kısa süreliğine küçültülmüş başlatır."
-
 msgid "General"
 msgstr "Genel"
 
 msgid "Launching"
 msgstr "Başlatma"
+
+msgid "Account"
+msgstr "Hesap"
 
 msgid "Java"
 msgstr "Java"
@@ -595,26 +679,32 @@ msgstr "Discord durumu"
 msgid "Show \"Playing Minecraft with Vesper\" in Discord while the game runs."
 msgstr "Oyun açıkken Discord'da \"Vesper ile Minecraft oynuyor\" göster."
 
-msgid "Signed in through the Modrinth App · valid for {}"
-msgstr "Modrinth App üzerinden giriş yapıldı · {} geçerli"
+msgid "{} · valid for {}"
+msgstr "{} · {} geçerli"
 
 msgid "Login needs a refresh"
 msgstr "Girişin yenilenmesi gerekiyor"
 
+msgid "Manage accounts"
+msgstr "Hesapları yönet"
+
 msgid "Refresh the login automatically"
 msgstr "Girişi otomatik yenile"
 
-msgid "When it runs out, Vesper starts the Modrinth App minimised for a few seconds so it renews the login, then closes it."
-msgstr "Süresi dolunca Vesper, girişi yenilemesi için Modrinth App'i birkaç saniyeliğine küçültülmüş başlatır, sonra kapatır."
+msgid "Microsoft accounts renew silently before Play. For the Modrinth App account, Vesper starts the Modrinth App minimised for a few seconds, then closes it."
+msgstr "Microsoft hesapları Oyna'dan önce sessizce yenilenir. Modrinth App hesabı için Vesper Modrinth App'i birkaç saniyeliğine küçültülmüş açar, sonra kapatır."
 
 msgid "Auto refresh"
 msgstr "Otomatik yenile"
 
-msgid "Read-only"
-msgstr "Salt okunur"
+msgid "Microsoft sign-in"
+msgstr "Microsoft girişi"
 
-msgid "Vesper reads the Modrinth App's login and never changes it. No Microsoft sign-in, tokens never leave this computer."
-msgstr "Vesper, Modrinth App girişini okur ve asla değiştirmez. Microsoft girişi yok, anahtarlar bu bilgisayardan çıkmaz."
+msgid "Where sign-ins are kept"
+msgstr "Girişler nerede saklanır"
+
+msgid "{}. Tokens stay on this computer and never go into settings files or logs. The Modrinth App account is only read, never changed."
+msgstr "{}. Anahtarlar bu bilgisayarda kalır, ayar dosyalarına ya da günlüklere hiç yazılmaz. Modrinth App hesabı yalnızca okunur, hiç değiştirilmez."
 
 msgid "Modrinth App"
 msgstr "Modrinth App"

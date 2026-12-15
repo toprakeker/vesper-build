@@ -117,6 +117,30 @@ pub fn icons_parallel(http: &dyn Http, cache_dir: &Path, urls: &[String]) -> Vec
     out
 }
 
+pub fn rgba_pixels(img: image::RgbaImage) -> Pixels {
+    let (w, h) = img.dimensions();
+    SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(img.as_raw(), w, h)
+}
+
+/// A player's head from their skin PNG: the 8x8 face with the hat layer on top, scaled up with
+/// nearest-neighbour to `size` (HD skins: the same areas at their scale).
+pub fn skin_head(skin_png: &[u8], size: u32) -> Option<image::RgbaImage> {
+    let skin = image::load_from_memory(skin_png).ok()?.to_rgba8();
+    let (w, h) = skin.dimensions();
+    if w < 64 || w % 64 != 0 || (h != w && h != w / 2) {
+        return None;
+    }
+    let k = w / 64;
+    let mut face = image::imageops::crop_imm(&skin, 8 * k, 8 * k, 8 * k, 8 * k).to_image();
+    // The hat layer only exists on 64x64-style skins' second layer; legacy 64x32 skins have it too.
+    let hat = image::imageops::crop_imm(&skin, 40 * k, 8 * k, 8 * k, 8 * k).to_image();
+    // Some old skins fill the hat area with an opaque colour: ignore a fully opaque hat.
+    if hat.pixels().any(|p| p[3] < 255) {
+        image::imageops::overlay(&mut face, &hat, 0, 0);
+    }
+    Some(image::imageops::resize(&face, size, size, image::imageops::FilterType::Nearest))
+}
+
 /// Thumbnail of a screenshot (or a world icon.png).
 pub fn thumb(path: &Path, max: u32) -> Option<Pixels> {
     let b = std::fs::read(path).ok()?;
@@ -136,6 +160,26 @@ mod tests {
         }
         assert_eq!(art_index("meadow"), 2);
         assert_eq!(art_index("unknown"), 0);
+    }
+
+    #[test]
+    fn skin_head_takes_face_and_hat() {
+        let mut skin = image::RgbaImage::from_pixel(64, 64, image::Rgba([0, 0, 0, 0]));
+        for y in 8..16 {
+            for x in 8..16 {
+                skin.put_pixel(x, y, image::Rgba([200, 150, 100, 255]));
+            }
+        }
+        // One hat pixel (top-left of the hat layer), the rest transparent.
+        skin.put_pixel(40, 8, image::Rgba([10, 20, 30, 255]));
+        let mut png = Vec::new();
+        image::DynamicImage::ImageRgba8(skin).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+        let head = skin_head(&png, 64).unwrap();
+        assert_eq!(head.dimensions(), (64, 64));
+        assert_eq!(head.get_pixel(0, 0).0, [10, 20, 30, 255], "hat pixel on top, scaled 8x");
+        assert_eq!(head.get_pixel(7, 7).0, [10, 20, 30, 255]);
+        assert_eq!(head.get_pixel(8, 8).0, [200, 150, 100, 255]);
+        assert!(skin_head(b"not a png", 64).is_none());
     }
 
     #[test]
