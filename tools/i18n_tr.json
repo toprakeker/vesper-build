@@ -314,5 +314,6 @@
  "Microsoft accounts renew silently before Play. For the Modrinth App account, Vesper starts the Modrinth App minimised for a few seconds, then closes it.": "Microsoft hesapları Oyna'dan önce sessizce yenilenir. Modrinth App hesabı için Vesper Modrinth App'i birkaç saniyeliğine küçültülmüş açar, sonra kapatır.",
  "Microsoft sign-in": "Microsoft girişi",
  "Where sign-ins are kept": "Girişler nerede saklanır",
- "{}. Tokens stay on this computer and never go into settings files or logs. The Modrinth App account is only read, never changed.": "{}. Anahtarlar bu bilgisayarda kalır, ayar dosyalarına ya da günlüklere hiç yazılmaz. Modrinth App hesabı yalnızca okunur, hiç değiştirilmez."
+ "{}. Tokens stay on this computer and never go into settings files or logs. The Modrinth App account is only read, never changed.": "{}. Anahtarlar bu bilgisayarda kalır, ayar dosyalarına ya da günlüklere hiç yazılmaz. Modrinth App hesabı yalnızca okunur, hiç değiştirilmez.",
+ "Microsoft sign-in done. Vesper is finishing with Xbox Live and Minecraft; this takes a few seconds.": "Microsoft girişi tamam. Vesper Xbox Live ve Minecraft adımlarını bitiriyor; birkaç saniye sürer."
 }

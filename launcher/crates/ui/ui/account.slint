@@ -11,7 +11,7 @@ import { GhostButton, AccentButton, Modal, ProgressBar, Caps, Spinner, Badge } f
 component AccountListRow inherits Rectangle {
     in property <AccountRow> item;
     in property <float> s: 1;
-    height: 62px * root.s;
+    height: 56px * root.s;
     border-radius: Tokens.radius-lg;
     background: root.item.active ? Theme.accent-soft : touch.has-hover ? Tokens.color-glass-fill-hover : Tokens.color-surface-raised.transparentize(0.25);
     border-width: 1px;
@@ -60,7 +60,7 @@ component AccountListRow inherits Rectangle {
         }
         if root.item.active: VerticalLayout {
             alignment: center;
-            Badge { s: root.s; text: @tr("Playing"); }
+            Badge { s: root.s; text: @tr("Playing"); tint: Tokens.color-success; }
         }
         if root.item.needs-sign-in: VerticalLayout {
             alignment: center;
@@ -75,7 +75,7 @@ component AccountListRow inherits Rectangle {
             alignment: center;
             GhostButton {
                 s: root.s;
-                icon: Icons.check;
+                icon: Icons.arrow-right;
                 label: @tr("Use");
                 clicked => { Launcher.account-activate(root.item.id); }
             }
@@ -128,7 +128,7 @@ export component AccountPage inherits Rectangle {
         x: root.margin;
         y: root.panel-y;
         width: root.panel-w;
-        height: min(root.panel-max, max(inner.preferred-height, steps.preferred-height));
+        height: min(root.panel-max, inner.preferred-height);
         radius: Tokens.radius-xl * root.s;
         frost: root.frost;
         frost-width: root.frost-width;
@@ -137,14 +137,14 @@ export component AccountPage inherits Rectangle {
         Flickable {
             content-height: inner.preferred-height;
             inner := VerticalLayout {
-                padding: 26px * root.s;
-                spacing: 16px * root.s;
+                padding: 24px * root.s;
+                spacing: 12px * root.s;
                 // ---- The account Play uses
                 HorizontalLayout {
                     spacing: 18px * root.s;
-                    if root.loading: Skeleton { width: 72px * root.s; height: 72px * root.s; border-radius: 20px * root.s; }
+                    if root.loading: Skeleton { width: 64px * root.s; height: 64px * root.s; border-radius: 18px * root.s; }
                     if !root.loading: Avatar {
-                        size: 72px * root.s;
+                        size: 64px * root.s;
                         initial: root.account-initial;
                         ok: root.account-ok;
                         head: Launcher.account-head;
@@ -205,8 +205,8 @@ export component AccountPage inherits Rectangle {
                     border-width: 1px;
                     border-color: Tokens.color-stroke;
                     VerticalLayout {
-                        padding: 16px * root.s;
-                        spacing: 10px * root.s;
+                        padding: 14px * root.s;
+                        spacing: 8px * root.s;
                         HorizontalLayout {
                             spacing: 10px * root.s;
                             Text { text: @tr("Login"); vertical-alignment: center; font-weight: Tokens.font-weight-semibold; font-size: 14px * root.s; color: Tokens.color-text; }
@@ -277,7 +277,7 @@ export component AccountPage inherits Rectangle {
         x: root.margin + root.panel-w + root.gap;
         y: root.panel-y;
         width: root.width - root.margin * 2 - root.panel-w - root.gap;
-        height: min(root.panel-max, max(inner.preferred-height, steps.preferred-height));
+        height: min(root.panel-max, steps.preferred-height);
         radius: Tokens.radius-xl * root.s;
         frost: root.frost;
         frost-width: root.frost-width;
@@ -389,11 +389,12 @@ export component MsaModal inherits Modal {
                     width: 42px * root.s;
                     height: self.width;
                     border-radius: Tokens.radius-md;
-                    background: (root.stage == 5 ? Tokens.color-danger : root.stage == 4 ? Tokens.color-success : Theme.accent).transparentize(0.82);
+                    property <color> err: Launcher.msa-error-soft ? Tokens.color-warning : Tokens.color-danger;
+                    background: (root.stage == 5 ? self.err : root.stage == 4 ? Tokens.color-success : Theme.accent).transparentize(0.82);
                     Icon {
-                        icon: root.stage == 5 ? Icons.triangle-alert : root.stage == 4 ? Icons.circle-check : Icons.user;
+                        icon: root.stage == 5 ? (Launcher.msa-error-soft ? Icons.clock : Icons.triangle-alert) : root.stage == 4 ? Icons.circle-check : Icons.user;
                         size: 21px * root.s;
-                        color: root.stage == 5 ? Tokens.color-danger : root.stage == 4 ? Tokens.color-success : Theme.accent-hover;
+                        color: root.stage == 5 ? parent.err : root.stage == 4 ? Tokens.color-success : Theme.accent-hover;
                     }
                 }
             }
@@ -411,9 +412,10 @@ export component MsaModal inherits Modal {
                 Text {
                     text: root.stage == 5 ? Launcher.msa-error-body
                         : root.stage == 4 ? @tr("Vesper plays as {} now. You can switch accounts any time on this page.", Launcher.msa-done-name)
+                        : root.stage >= 2 ? @tr("Microsoft sign-in done. Vesper is finishing with Xbox Live and Minecraft; this takes a few seconds.")
                         : @tr("Open microsoft.com/link, enter the code below and sign in with the account you play Minecraft with. Vesper continues on its own.");
                     font-size: 13.5px * root.s;
-                    color: Tokens.color-text-muted;
+                    color: root.stage == 5 ? Tokens.color-text : Tokens.color-text-muted;
                     wrap: word-wrap;
                 }
             }

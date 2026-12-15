@@ -410,6 +410,7 @@ fn show_error(app: &AppWindow, e: &MsaError) {
     let l = app.global::<Launcher>();
     l.set_msa_error_title(ss(m.title));
     l.set_msa_error_body(ss(m.body));
+    l.set_msa_error_soft(matches!(e, MsaError::AppNotApproved | MsaError::RateLimited));
     l.set_msa_stage(5);
     l.set_msa_open(true);
 }

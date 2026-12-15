@@ -100,6 +100,9 @@ msgstr "Microsoft ile giriş yap"
 msgid "Vesper plays as {} now. You can switch accounts any time on this page."
 msgstr "Vesper artık {} olarak oynuyor. Hesabı bu sayfadan istediğin zaman değiştirebilirsin."
 
+msgid "Microsoft sign-in done. Vesper is finishing with Xbox Live and Minecraft; this takes a few seconds."
+msgstr "Microsoft girişi tamam. Vesper Xbox Live ve Minecraft adımlarını bitiriyor; birkaç saniye sürer."
+
 msgid "Open microsoft.com/link, enter the code below and sign in with the account you play Minecraft with. Vesper continues on its own."
 msgstr "microsoft.com/link sayfasını aç, aşağıdaki kodu gir ve Minecraft oynadığın hesapla giriş yap. Vesper gerisini kendisi halleder."
 

@@ -189,11 +189,11 @@ fn xerr_message(code: u64, tr: bool) -> UserMessage {
             tr,
             (
                 "This account is under 18 and must be in a Microsoft family",
-                "Xbox lets under-18 accounts sign in only after an adult adds them to a Microsoft family. What to do: 1) A parent signs in at account.microsoft.com/family with their own Microsoft account. 2) They choose \"Add a family member\", pick \"Member\" and enter this account's email. 3) Open the invitation email on this account and accept it. 4) Come back and press Try again. If it still fails, the parent opens the child's Xbox privacy settings in the family page and allows online play and joining multiplayer games.",
+                "Xbox lets under-18 accounts sign in only after an adult adds them to a Microsoft family. What to do:\n1. A parent signs in at account.microsoft.com/family with their own Microsoft account.\n2. They choose \"Add a family member\", pick \"Member\" and enter this account's email.\n3. Open the invitation email on this account and accept it.\n4. Come back and press Try again.\nStill blocked? The parent opens this account's Xbox privacy settings on the family page and allows online play and joining multiplayer games.",
             ),
             (
                 "Bu hesap 18 yaş altı ve bir Microsoft ailesinde olmalı",
-                "Xbox, 18 yaş altı hesapların girişine ancak bir yetişkin onları bir Microsoft ailesine eklediğinde izin veriyor. Yapılacaklar: 1) Annen ya da baban kendi Microsoft hesabıyla account.microsoft.com/family adresine giriş yapsın. 2) \"Aile üyesi ekle\"yi seçip \"Üye\" olarak bu hesabın e-postasını girsin. 3) Bu hesabın e-postasına gelen daveti açıp kabul et. 4) Geri gel ve Tekrar dene'ye bas. Hâlâ olmazsa ebeveyn aile sayfasından çocuğun Xbox gizlilik ayarlarında çevrimiçi oynamaya ve çok oyunculu oyunlara katılmaya izin versin.",
+                "Xbox, 18 yaş altı hesapların girişine ancak bir yetişkin onları bir Microsoft ailesine eklediğinde izin veriyor. Yapılacaklar:\n1. Annen ya da baban kendi Microsoft hesabıyla account.microsoft.com/family adresine giriş yapsın.\n2. \"Aile üyesi ekle\"yi seçip \"Üye\" olarak bu hesabın e-postasını girsin.\n3. Bu hesabın e-postasına gelen daveti açıp kabul et.\n4. Geri gel ve Tekrar dene'ye bas.\nHâlâ olmuyorsa ebeveyn aile sayfasından bu hesabın Xbox gizlilik ayarlarında çevrimiçi oynamaya ve çok oyunculu oyunlara katılmaya izin versin.",
             ),
         ),
         XERR_TERMS => m(

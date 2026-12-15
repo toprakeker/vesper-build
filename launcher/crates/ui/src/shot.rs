@@ -147,6 +147,7 @@ fn msa_error(a: &AppWindow, e: vesper_auth::msa::MsaError) {
     let l = a.global::<Launcher>();
     l.set_msa_error_title(ss(m.title));
     l.set_msa_error_body(ss(m.body));
+    l.set_msa_error_soft(matches!(e, vesper_auth::msa::MsaError::AppNotApproved));
     msa_dialog(a, 5);
 }
 
