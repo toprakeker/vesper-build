@@ -1,5 +1,5 @@
-//! Language for strings built in Rust (the .slint strings use `@tr` + translations/tr). Turkish is
-//! the default.
+//! Language for strings built in Rust (the .slint strings use `@tr` + translations/tr). A fresh install
+//! follows the system language (`system::system_language`); existing settings keep theirs.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -9,6 +9,11 @@ pub fn set_language(lang: &str) {
     let tr = lang != "en";
     TURKISH.store(tr, Ordering::Relaxed);
     let _ = slint::select_bundled_translation(if tr { "tr" } else { "en" });
+}
+
+#[cfg(test)]
+pub fn set_language_for_test(turkish: bool) {
+    TURKISH.store(turkish, Ordering::Relaxed);
 }
 
 pub fn is_turkish() -> bool {
@@ -61,7 +66,7 @@ pub fn duration(secs: i64) -> String {
 
 /// "Today", "Yesterday", "3 days ago".
 pub fn ago(unix: Option<i64>) -> String {
-    let Some(ts) = unix else { return t("Never", "Hiç").into() };
+    let Some(ts) = unix else { return t("Not played yet", "Henüz oynanmadı").into() };
     let days = (vesper_core::now_unix() - ts).max(0) / 86_400;
     match days {
         0 => t("Today", "Bugün").into(),

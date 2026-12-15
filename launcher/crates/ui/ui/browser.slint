@@ -2,7 +2,7 @@
 
 import { Tokens } from "tokens.slint";
 import { Theme, Launcher } from "state.slint";
-import { Icons, Icon, Glass, SecondaryButton, Skeleton } from "widgets.slint";
+import { Icons, Icon, Glass, SecondaryButton, Skeleton, FocusRing, ScrollHint } from "widgets.slint";
 import { TextField, Segmented, Select, GhostButton, AccentButton, IconTile, Badge, Modal, Checkbox, Caps, Spinner } from "controls.slint";
 import { BrowseItem, OptionalData } from "data.slint";
 
@@ -21,6 +21,7 @@ component ResultRow inherits Rectangle {
     accessible-label: root.item.title;
     accessible-action-default => { root.clicked(); }
     t := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    FocusRing { radius: Tokens.radius-lg; activate => { root.clicked(); } }
     HorizontalLayout {
         padding: 12px * root.s;
         spacing: 14px * root.s;
@@ -32,15 +33,15 @@ component ResultRow inherits Rectangle {
             HorizontalLayout {
                 spacing: 8px * root.s;
                 Text { text: root.item.title; font-weight: Tokens.font-weight-semibold; font-size: 15px * root.s; color: Tokens.color-text; overflow: elide; vertical-alignment: center; }
-                Text { text: @tr("by {}", root.item.author); font-size: 12px * root.s; color: Tokens.color-text-secondary; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                Text { text: @tr("by {}", root.item.author); font-size: 12px * root.s; color: Theme.text-secondary; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
                 if root.item.installed: VerticalLayout { alignment: center; Badge { s: root.s; text: @tr("Installed"); tint: Tokens.color-success; } }
             }
-            Text { text: root.item.description; font-size: 12.5px * root.s; color: Tokens.color-text-muted; wrap: word-wrap; overflow: elide; height: 12.5px * root.s * 1.35 * 2; }
+            Text { text: root.item.description; font-size: 12.5px * root.s; color: Theme.text-muted; wrap: word-wrap; overflow: elide; height: 12.5px * root.s * 1.35 * 2; }
             HorizontalLayout {
                 spacing: 6px * root.s;
-                Icon { icon: Icons.download; size: 13px * root.s; color: Tokens.color-text-secondary; }
-                Text { text: root.item.downloads; font-size: 12px * root.s; color: Tokens.color-text-secondary; }
-                Text { text: "  " + root.item.tags; font-size: 12px * root.s; color: Tokens.color-text-faint; overflow: elide; horizontal-stretch: 1; }
+                Icon { icon: Icons.download; size: 13px * root.s; color: Theme.text-secondary; }
+                Text { text: root.item.downloads; font-size: 12px * root.s; color: Theme.text-secondary; }
+                Text { text: "  " + root.item.tags; font-size: 12px * root.s; color: Theme.text-faint; overflow: elide; horizontal-stretch: 1; }
             }
         }
     }
@@ -53,6 +54,7 @@ export component BrowserModal inherits Modal {
     panel-width: 1180px * root.s;
     panel-height: 820px * root.s;
     dismiss => { Launcher.browser-open = false; }
+    changed open => { if (self.open) { search.focus-input(); } }
 
     property <length> pad: 22px * root.s;
     property <length> detail-w: 340px * root.s;
@@ -68,14 +70,14 @@ export component BrowserModal inherits Modal {
                 spacing: 2px;
                 horizontal-stretch: 1;
                 Text { text: @tr("Add content"); font-family: Tokens.font-family-display; font-weight: Tokens.font-weight-bold; font-size: 26px * root.s; color: Tokens.color-text; }
-                Text { text: @tr("From Modrinth, filtered for {}", root.instance-label); font-size: 13px * root.s; color: Tokens.color-text-muted; }
+                Text { text: @tr("From Modrinth, filtered for {}", root.instance-label); font-size: 13px * root.s; color: Theme.text-muted; }
             }
             VerticalLayout { alignment: center; GhostButton { s: root.s; icon: Icons.x; accessible-label: @tr("Close"); clicked => { Launcher.browser-open = false; } } }
         }
         HorizontalLayout {
             spacing: 10px * root.s;
             height: 40px * root.s;
-            TextField {
+            search := TextField {
                 s: root.s;
                 horizontal-stretch: 1;
                 icon: Icons.search;
@@ -93,6 +95,7 @@ export component BrowserModal inherits Modal {
             }
             Select {
                 s: root.s;
+                name: @tr("Sort by");
                 width: 170px * root.s;
                 options: [@tr("Relevance"), @tr("Downloads"), @tr("Newest"), @tr("Updated")];
                 selected <=> Launcher.browser-sort;
@@ -104,6 +107,7 @@ export component BrowserModal inherits Modal {
             // Results
             Rectangle {
                 horizontal-stretch: 1;
+                ScrollHint { x: 6px; viewport-y: flick.viewport-y; content-height: flick.content-height; view-height: flick.height; }
                 flick := Flickable {
                     content-height: (Launcher.browse-loading && Launcher.browse-results.length == 0 ? 6 : Launcher.browse-results.length) * 102px * root.s + 64px * root.s;
                     if Launcher.browse-loading && Launcher.browse-results.length == 0: VerticalLayout {
@@ -144,14 +148,23 @@ export component BrowserModal inherits Modal {
                             }
                         }
                     }
-                    if !Launcher.browse-loading && Launcher.browse-results.length == 0: Text {
-                        y: 40px;
+                    if !Launcher.browse-loading && Launcher.browse-results.length == 0: VerticalLayout {
+                        y: 40px * root.s;
                         width: flick.width;
-                        horizontal-alignment: center;
-                        wrap: word-wrap;
-                        text: Launcher.browse-error != "" ? Launcher.browse-error : @tr("Nothing found. Try another word.");
-                        font-size: 14px * root.s;
-                        color: Launcher.browse-error != "" ? Tokens.color-warning : Tokens.color-text-muted;
+                        height: self.preferred-height;
+                        spacing: 14px * root.s;
+                        HorizontalLayout { alignment: center; Icon { icon: Launcher.browse-error != "" ? Icons.triangle-alert : Icons.search; size: 34px * root.s; color: Launcher.browse-error != "" ? Tokens.color-warning : Theme.text-faint; } }
+                        Text {
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                            text: Launcher.browse-error != "" ? Launcher.browse-error : @tr("Nothing found. Try another word.");
+                            font-size: 14px * root.s;
+                            color: Launcher.browse-error != "" ? Tokens.color-text : Theme.text-muted;
+                        }
+                        if Launcher.browse-error != "": HorizontalLayout {
+                            alignment: center;
+                            SecondaryButton { button-height: 40px * root.s; font-size: 13px * root.s; icon: Icons.refresh-cw; label: @tr("Try again"); clicked => { Launcher.browse-search(); } }
+                        }
                     }
                 }
             }
@@ -166,26 +179,28 @@ export component BrowserModal inherits Modal {
                     alignment: center;
                     padding: 24px * root.s;
                     spacing: 12px * root.s;
-                    HorizontalLayout { alignment: center; Icon { icon: Icons.puzzle; size: 36px * root.s; color: Tokens.color-text-faint; } }
-                    Text { text: @tr("Pick something on the left to see its versions."); horizontal-alignment: center; wrap: word-wrap; font-size: 13px * root.s; color: Tokens.color-text-muted; }
+                    HorizontalLayout { alignment: center; Icon { icon: Icons.puzzle; size: 36px * root.s; color: Theme.text-faint; } }
+                    Text { text: @tr("Pick something on the left to see its versions."); horizontal-alignment: center; wrap: word-wrap; font-size: 13px * root.s; color: Theme.text-muted; }
                 }
                 if root.has-selection: VerticalLayout {
                     padding: 18px * root.s;
                     spacing: 12px * root.s;
+                    alignment: start;
                     HorizontalLayout {
                         spacing: 12px * root.s;
                         IconTile { size: 56px * root.s; icon: root.sel.icon; has-icon: root.sel.has-icon; title: root.sel.title; }
                         VerticalLayout {
                             alignment: center;
                             Text { text: root.sel.title; font-family: Tokens.font-family-display; font-weight: Tokens.font-weight-semibold; font-size: 18px * root.s; color: Tokens.color-text; wrap: word-wrap; }
-                            Text { text: @tr("by {}", root.sel.author); font-size: 12px * root.s; color: Tokens.color-text-secondary; }
+                            Text { text: @tr("by {}", root.sel.author); font-size: 12px * root.s; color: Theme.text-secondary; overflow: elide; }
                         }
                     }
-                    Text { text: root.sel.description; font-size: 13px * root.s; color: Tokens.color-text-muted; wrap: word-wrap; }
+                    Text { text: root.sel.description; font-size: 13px * root.s; color: Theme.text-muted; wrap: word-wrap; }
                     Caps { s: root.s; text: @tr("VERSION"); }
                     if Launcher.versions-loading: Skeleton { height: 40px * root.s; border-radius: Tokens.radius-md; }
                     if !Launcher.versions-loading && Launcher.versions.length > 0: Select {
                         s: root.s;
+                        name: @tr("Version");
                         options: Launcher.version-labels;
                         selected <=> Launcher.version-choice;
                     }
@@ -195,7 +210,7 @@ export component BrowserModal inherits Modal {
                         font-size: 13px * root.s;
                         color: Tokens.color-warning;
                     }
-                    Rectangle { }
+                    Rectangle { height: 4px * root.s; }
                     AccentButton {
                         s: root.s;
                         icon: root.sel.installed ? Icons.refresh-cw : Icons.download;
@@ -213,58 +228,70 @@ export component ReviewModal inherits Modal {
     in property <float> s: 1;
     open: Launcher.review-open;
     panel-width: 620px * root.s;
-    panel-height: min(720px * root.s, body.preferred-height + 2 * 22px * root.s);
+    // The list scrolls; title and buttons always stay in the panel.
+    panel-height: min(720px * root.s, head.preferred-height + list.preferred-height + foot.preferred-height + 2 * 22px * root.s + 2 * 14px * root.s);
     dismiss => { Launcher.review-cancel(); }
 
-    body := VerticalLayout {
+    VerticalLayout {
         padding: 22px * root.s;
         spacing: 14px * root.s;
-        Text { text: Launcher.review-title; font-family: Tokens.font-family-display; font-weight: Tokens.font-weight-bold; font-size: 22px * root.s; color: Tokens.color-text; wrap: word-wrap; }
-        if Launcher.review-loading: HorizontalLayout {
-            spacing: 10px * root.s;
-            Spinner { size: 18px * root.s; }
-            Text { text: @tr("Working out dependencies"); font-size: 13px * root.s; color: Tokens.color-text-muted; vertical-alignment: center; }
-        }
-        if Launcher.review-conflicts.length > 0: Rectangle {
-            border-radius: Tokens.radius-md;
-            background: Tokens.color-danger.transparentize(0.86);
-            border-width: 1px;
-            border-color: Tokens.color-danger.transparentize(0.5);
-            VerticalLayout {
-                padding: 12px * root.s;
-                spacing: 6px * root.s;
-                HorizontalLayout { spacing: 8px; Icon { icon: Icons.circle-x; size: 16px * root.s; color: Tokens.color-danger; } Text { text: @tr("Can't install this combination"); font-weight: Tokens.font-weight-semibold; font-size: 13.5px * root.s; color: Tokens.color-text; } }
-                for c in Launcher.review-conflicts: Text { text: "• " + c; font-size: 12.5px * root.s; color: Tokens.color-text-muted; wrap: word-wrap; }
-            }
-        }
-        if Launcher.review-installs.length > 0: VerticalLayout {
-            spacing: 6px * root.s;
-            Caps { s: root.s; text: @tr("WILL BE INSTALLED"); }
-            for i in Launcher.review-installs: HorizontalLayout {
-                spacing: 8px * root.s;
-                VerticalLayout { alignment: center; Icon { icon: Icons.download; size: 14px * root.s; color: Theme.accent-hover; } }
-                Text { text: i; font-size: 13px * root.s; color: Tokens.color-text; wrap: word-wrap; horizontal-stretch: 1; }
-            }
-        }
-        if Launcher.review-optional.length > 0: VerticalLayout {
-            spacing: 8px * root.s;
-            Caps { s: root.s; text: @tr("OPTIONAL EXTRAS"); }
-            for o[i] in Launcher.review-optional: HorizontalLayout {
-                spacing: 10px * root.s;
-                Checkbox {
-                    label: o.title;
-                    checked: o.checked;
-                    toggled(v) => { Launcher.toggle-optional(i, v); }
+        head := Text { text: Launcher.review-title; font-family: Tokens.font-family-display; font-weight: Tokens.font-weight-bold; font-size: 22px * root.s; color: Tokens.color-text; wrap: word-wrap; }
+        flick := Flickable {
+            vertical-stretch: 1;
+            content-height: list.preferred-height;
+            list := VerticalLayout {
+                width: flick.width;
+                height: self.preferred-height;
+                y: 0;
+                spacing: 14px * root.s;
+                alignment: start;
+                if Launcher.review-loading: HorizontalLayout {
+                    spacing: 10px * root.s;
+                    Spinner { size: 18px * root.s; }
+                    Text { text: @tr("Working out dependencies"); font-size: 13px * root.s; color: Theme.text-muted; vertical-alignment: center; }
                 }
-                Text { text: @tr("{} (suggested by {})", o.title, o.wanted-by); font-size: 13px * root.s; color: Tokens.color-text; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
+                if Launcher.review-conflicts.length > 0: Rectangle {
+                    border-radius: Tokens.radius-md;
+                    background: Tokens.color-danger.transparentize(0.86);
+                    border-width: 1px;
+                    border-color: Tokens.color-danger.transparentize(0.5);
+                    VerticalLayout {
+                        padding: 12px * root.s;
+                        spacing: 6px * root.s;
+                        HorizontalLayout { spacing: 8px; Icon { icon: Icons.circle-x; size: 16px * root.s; color: Tokens.color-danger; } Text { text: @tr("Can't install this combination"); font-weight: Tokens.font-weight-semibold; font-size: 13.5px * root.s; color: Tokens.color-text; } }
+                        for c in Launcher.review-conflicts: Text { text: "• " + c; font-size: 12.5px * root.s; color: Theme.text-muted; wrap: word-wrap; }
+                    }
+                }
+                if Launcher.review-installs.length > 0: VerticalLayout {
+                    spacing: 6px * root.s;
+                    Caps { s: root.s; text: @tr("WILL BE INSTALLED"); }
+                    for i in Launcher.review-installs: HorizontalLayout {
+                        spacing: 8px * root.s;
+                        VerticalLayout { alignment: center; Icon { icon: Icons.download; size: 14px * root.s; color: Theme.accent-hover; } }
+                        Text { text: i; font-size: 13px * root.s; color: Tokens.color-text; wrap: word-wrap; horizontal-stretch: 1; }
+                    }
+                }
+                if Launcher.review-optional.length > 0: VerticalLayout {
+                    spacing: 8px * root.s;
+                    Caps { s: root.s; text: @tr("OPTIONAL EXTRAS"); }
+                    for o[i] in Launcher.review-optional: HorizontalLayout {
+                        spacing: 10px * root.s;
+                        Checkbox {
+                            label: o.title;
+                            checked: o.checked;
+                            toggled(v) => { Launcher.toggle-optional(i, v); }
+                        }
+                        Text { text: @tr("{} (suggested by {})", o.title, o.wanted-by); font-size: 13px * root.s; color: Tokens.color-text; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
+                    }
+                }
+                if Launcher.review-warnings.length > 0: VerticalLayout {
+                    spacing: 4px * root.s;
+                    Caps { s: root.s; text: @tr("NOTES"); }
+                    for w in Launcher.review-warnings: Text { text: "• " + w; font-size: 12.5px * root.s; color: Tokens.color-warning; wrap: word-wrap; }
+                }
             }
         }
-        if Launcher.review-warnings.length > 0: VerticalLayout {
-            spacing: 4px * root.s;
-            Caps { s: root.s; text: @tr("NOTES"); }
-            for w in Launcher.review-warnings: Text { text: "• " + w; font-size: 12.5px * root.s; color: Tokens.color-warning; wrap: word-wrap; }
-        }
-        HorizontalLayout {
+        foot := HorizontalLayout {
             spacing: 10px * root.s;
             alignment: end;
             SecondaryButton { button-height: 40px * root.s; font-size: 13px * root.s; label: @tr("Cancel"); clicked => { Launcher.review-cancel(); } }

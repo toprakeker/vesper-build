@@ -13,8 +13,33 @@ fn no_window(cmd: &mut Command) -> &mut Command {
     cmd
 }
 
+/// The UI test (`--ui-test`) records OS side effects here instead of running them.
+static RECORD: std::sync::Mutex<Option<Vec<String>>> = std::sync::Mutex::new(None);
+
+pub fn record_side_effects() {
+    *RECORD.lock().unwrap() = Some(Vec::new());
+}
+
+pub fn side_effects() -> Vec<String> {
+    RECORD.lock().unwrap().clone().unwrap_or_default()
+}
+
+fn recorded(what: String) -> bool {
+    let mut g = RECORD.lock().unwrap();
+    match g.as_mut() {
+        Some(v) => {
+            v.push(what);
+            true
+        }
+        None => false,
+    }
+}
+
 /// Opens a folder (created if missing) or a file with the system handler.
 pub fn open_path(path: &Path) -> std::io::Result<()> {
+    if recorded(format!("open_path {}", path.display())) {
+        return Ok(());
+    }
     if path.extension().is_none() && !path.exists() {
         std::fs::create_dir_all(path)?;
     }
@@ -35,6 +60,9 @@ pub fn open_path(path: &Path) -> std::io::Result<()> {
 }
 
 pub fn open_url(url: &str) -> std::io::Result<()> {
+    if recorded(format!("open_url {url}")) {
+        return Ok(());
+    }
     let mut cmd = if cfg!(windows) {
         let mut c = Command::new("rundll32");
         c.args(["url.dll,FileProtocolHandler", url]);
@@ -52,14 +80,58 @@ pub fn open_url(url: &str) -> std::io::Result<()> {
 }
 
 pub fn copy_text(text: &str) -> Result<(), String> {
+    if recorded(format!("copy_text {} chars", text.chars().count())) {
+        return Ok(());
+    }
     arboard::Clipboard::new().and_then(|mut c| c.set_text(text.to_owned())).map_err(|e| e.to_string())
 }
 
 pub fn copy_image(path: &Path) -> Result<(), String> {
+    if recorded(format!("copy_image {}", path.display())) {
+        return Ok(());
+    }
     let img = image::open(path).map_err(|e| e.to_string())?.to_rgba8();
     let (w, h) = img.dimensions();
     let data = arboard::ImageData { width: w as usize, height: h as usize, bytes: std::borrow::Cow::Owned(img.into_raw()) };
     arboard::Clipboard::new().and_then(|mut c| c.set_image(data)).map_err(|e| e.to_string())
+}
+
+/// The language a fresh install starts in: Turkish when the system is Turkish, English otherwise.
+pub fn system_language() -> &'static str {
+    if system_locale().to_ascii_lowercase().starts_with("tr") { "tr" } else { "en" }
+}
+
+fn system_locale() -> String {
+    for k in ["LC_ALL", "LC_MESSAGES", "LANG"] {
+        if let Ok(v) = std::env::var(k)
+            && !v.is_empty()
+            && v != "C"
+            && v != "POSIX"
+        {
+            return v;
+        }
+    }
+    os_locale().unwrap_or_default()
+}
+
+#[cfg(windows)]
+fn os_locale() -> Option<String> {
+    use windows_sys::Win32::Globalization::GetUserDefaultLocaleName;
+    let mut buf = [0u16; 85];
+    // SAFETY: the buffer is LOCALE_NAME_MAX_LENGTH (85) UTF-16 units, as the call requires.
+    let n = unsafe { GetUserDefaultLocaleName(buf.as_mut_ptr(), buf.len() as i32) };
+    (n > 1).then(|| String::from_utf16_lossy(&buf[..(n - 1) as usize]))
+}
+
+#[cfg(target_os = "macos")]
+fn os_locale() -> Option<String> {
+    let out = Command::new("defaults").args(["read", "-g", "AppleLocale"]).output().ok()?;
+    Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn os_locale() -> Option<String> {
+    None
 }
 
 /// Physical memory in MB (16 GB if unknown).
@@ -97,6 +169,9 @@ fn total_memory_bytes() -> Option<u64> {
 
 /// Registers/unregisters Vesper to start (minimised) when the user signs in.
 pub fn set_start_with_os(on: bool) -> Result<(), String> {
+    if recorded(format!("start_with_os {on}")) {
+        return Ok(());
+    }
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     if cfg!(windows) {
         let key = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";

@@ -54,7 +54,7 @@ component AccountListRow inherits Rectangle {
             Text {
                 text: root.item.needs-sign-in ? @tr("Sign-in expired · sign in again") : root.item.detail;
                 font-size: 12.5px * root.s;
-                color: root.item.needs-sign-in ? Tokens.color-warning : Tokens.color-text-muted;
+                color: root.item.needs-sign-in ? Tokens.color-warning : Theme.text-muted;
                 overflow: elide;
             }
         }
@@ -116,7 +116,7 @@ export component AccountPage inherits Rectangle {
         width: root.width - root.margin * 2;
         s: root.s;
         title: @tr("Accounts");
-        subtitle: @tr("Sign in with your Microsoft account, or use the account from the Modrinth App.");
+        subtitle: Launcher.modrinth-installed ? @tr("Sign in with your Microsoft account, or use the account from the Modrinth App.") : @tr("Sign in with the Microsoft account you play Minecraft with.");
     }
 
     property <length> gap: 20px * root.s;
@@ -130,6 +130,7 @@ export component AccountPage inherits Rectangle {
         width: root.panel-w;
         height: min(root.panel-max, inner.preferred-height);
         radius: Tokens.radius-xl * root.s;
+        fill: Tokens.color-glass-fill-strong;
         frost: root.frost;
         frost-width: root.frost-width;
         frost-height: root.frost-height;
@@ -165,7 +166,7 @@ export component AccountPage inherits Rectangle {
                         Text {
                             text: Launcher.account-source == "" ? @tr("Minecraft: Java Edition") : Launcher.account-source;
                             font-size: 13px * root.s;
-                            color: Tokens.color-text-secondary;
+                            color: Theme.text-secondary;
                         }
                     }
                     Rectangle { }
@@ -189,7 +190,7 @@ export component AccountPage inherits Rectangle {
                                     }
                                 }
                                 Text {
-                                    text: root.loading ? @tr("Checking") : root.account-ok ? @tr("Signed in") : @tr("Needs attention");
+                                    text: root.loading ? @tr("Checking") : root.account-ok ? @tr("Signed in") : !Launcher.has-account ? @tr("Not signed in") : @tr("Action needed");
                                     vertical-alignment: center;
                                     font-weight: Tokens.font-weight-semibold;
                                     font-size: 12px * root.s;
@@ -199,7 +200,7 @@ export component AccountPage inherits Rectangle {
                         }
                     }
                 }
-                Rectangle {
+                if Launcher.has-account || root.loading: Rectangle {
                     border-radius: Tokens.radius-lg;
                     background: Tokens.color-surface-raised.transparentize(0.25);
                     border-width: 1px;
@@ -212,10 +213,10 @@ export component AccountPage inherits Rectangle {
                             Text { text: @tr("Login"); vertical-alignment: center; font-weight: Tokens.font-weight-semibold; font-size: 14px * root.s; color: Tokens.color-text; }
                             Rectangle { }
                             Text {
-                                text: root.account-ok ? @tr("valid for {}", root.login-left) : @tr("expired");
+                                text: root.account-ok ? @tr("valid for {}", root.login-left) : !Launcher.has-account ? @tr("not signed in") : @tr("expired");
                                 vertical-alignment: center;
                                 font-size: 13px * root.s;
-                                color: root.account-ok ? Tokens.color-text-muted : Tokens.color-warning;
+                                color: root.account-ok ? Theme.text-muted : Tokens.color-warning;
                             }
                             GhostButton { s: root.s; icon: Icons.refresh-cw; accessible-label: @tr("Refresh now"); clicked => { root.refresh-now(); } }
                         }
@@ -223,7 +224,7 @@ export component AccountPage inherits Rectangle {
                         Text {
                             text: root.status-text;
                             font-size: 13px * root.s;
-                            color: Tokens.color-text-secondary;
+                            color: Theme.text-secondary;
                             wrap: word-wrap;
                         }
                     }
@@ -237,7 +238,7 @@ export component AccountPage inherits Rectangle {
                 if Launcher.accounts.length == 0: Text {
                     text: @tr("No accounts yet. Add your Microsoft account below.");
                     font-size: 13px * root.s;
-                    color: Tokens.color-text-muted;
+                    color: Theme.text-muted;
                 }
                 HorizontalLayout {
                     spacing: 10px * root.s;
@@ -249,7 +250,7 @@ export component AccountPage inherits Rectangle {
                         enabled: Launcher.msa-configured;
                         clicked => { Launcher.msa-start(); }
                     }
-                    SecondaryButton {
+                    if Launcher.modrinth-installed: SecondaryButton {
                         button-height: 40px * root.s;
                         font-size: 13px * root.s;
                         icon: Icons.box;
@@ -279,6 +280,7 @@ export component AccountPage inherits Rectangle {
         width: root.width - root.margin * 2 - root.panel-w - root.gap;
         height: min(root.panel-max, steps.preferred-height);
         radius: Tokens.radius-xl * root.s;
+        fill: Tokens.color-glass-fill-strong;
         frost: root.frost;
         frost-width: root.frost-width;
         frost-height: root.frost-height;
@@ -319,17 +321,17 @@ export component AccountPage inherits Rectangle {
                     spacing: 3px * root.s;
                     horizontal-stretch: 1;
                     Text { text: step.t; font-weight: Tokens.font-weight-semibold; font-size: 14px * root.s; color: Tokens.color-text; wrap: word-wrap; }
-                    Text { text: step.b; font-size: 13px * root.s; color: Tokens.color-text-muted; wrap: word-wrap; }
+                    Text { text: step.b; font-size: 13px * root.s; color: Theme.text-muted; wrap: word-wrap; }
                 }
             }
-            HorizontalLayout {
+            if Launcher.modrinth-installed: HorizontalLayout {
                 spacing: 12px * root.s;
                 padding-top: 4px * root.s;
-                VerticalLayout { alignment: start; Icon { icon: Icons.shield-check; size: 16px * root.s; color: Tokens.color-text-secondary; } }
+                VerticalLayout { alignment: start; Icon { icon: Icons.shield-check; size: 16px * root.s; color: Theme.text-secondary; } }
                 Text {
                     text: @tr("The Modrinth App account is read only: Vesper never changes it, and opens the Modrinth App minimised for a few seconds when its login runs out.");
                     font-size: 12.5px * root.s;
-                    color: Tokens.color-text-secondary;
+                    color: Theme.text-secondary;
                     wrap: word-wrap;
                     horizontal-stretch: 1;
                 }
@@ -362,7 +364,7 @@ component StepPill inherits HorizontalLayout {
         vertical-alignment: center;
         font-size: 12.5px * root.s;
         font-weight: root.state == 1 ? Tokens.font-weight-semibold : Tokens.font-weight-medium;
-        color: root.state == 0 ? Tokens.color-text-secondary : Tokens.color-text;
+        color: root.state == 0 ? Theme.text-secondary : Tokens.color-text;
     }
 }
 
@@ -415,7 +417,7 @@ export component MsaModal inherits Modal {
                         : root.stage >= 2 ? @tr("Microsoft sign-in done. Vesper is finishing with Xbox Live and Minecraft; this takes a few seconds.")
                         : @tr("Open microsoft.com/link, enter the code below and sign in with the account you play Minecraft with. Vesper continues on its own.");
                     font-size: 13.5px * root.s;
-                    color: root.stage == 5 ? Tokens.color-text : Tokens.color-text-muted;
+                    color: root.stage == 5 ? Tokens.color-text : Theme.text-muted;
                     wrap: word-wrap;
                 }
             }
@@ -479,7 +481,7 @@ export component MsaModal inherits Modal {
                     text: root.stage == 0 ? @tr("Asking Microsoft for a code") : @tr("Waiting for the code · {}", Launcher.msa-expires);
                     vertical-alignment: center;
                     font-size: 12.5px * root.s;
-                    color: Tokens.color-text-muted;
+                    color: Theme.text-muted;
                     overflow: elide;
                 }
             }
@@ -519,7 +521,7 @@ export component MsaModal inherits Modal {
                     alignment: center;
                     spacing: 2px;
                     Text { text: Launcher.msa-done-name; font-family: Tokens.font-family-display; font-weight: Tokens.font-weight-bold; font-size: 18px * root.s; color: Tokens.color-text; }
-                    Text { text: @tr("Microsoft account · owns Minecraft: Java Edition"); font-size: 12.5px * root.s; color: Tokens.color-text-muted; }
+                    Text { text: @tr("Microsoft account · owns Minecraft: Java Edition"); font-size: 12.5px * root.s; color: Theme.text-muted; }
                 }
             }
         }
@@ -532,13 +534,26 @@ export component MsaModal inherits Modal {
                 label: @tr("Cancel");
                 clicked => { Launcher.msa-cancel(); }
             }
-            if root.stage == 5: SecondaryButton {
+            // A wait (Mojang approval, rate limit): retrying now will not help, so Close is the main button.
+            if root.stage == 5 && !Launcher.msa-error-soft: SecondaryButton {
                 button-height: 40px * root.s;
                 font-size: 13px * root.s;
                 label: @tr("Close");
                 clicked => { Launcher.msa-cancel(); }
             }
-            if root.stage == 5: AccentButton {
+            if root.stage == 5 && Launcher.msa-error-soft: SecondaryButton {
+                button-height: 40px * root.s;
+                font-size: 13px * root.s;
+                icon: Icons.rotate-ccw;
+                label: @tr("Try again");
+                clicked => { Launcher.msa-start(); }
+            }
+            if root.stage == 5 && Launcher.msa-error-soft: AccentButton {
+                s: root.s;
+                label: @tr("Close");
+                clicked => { Launcher.msa-cancel(); }
+            }
+            if root.stage == 5 && !Launcher.msa-error-soft: AccentButton {
                 s: root.s;
                 icon: Icons.rotate-ccw;
                 label: @tr("Try again");

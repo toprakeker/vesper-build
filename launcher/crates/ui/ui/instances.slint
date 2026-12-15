@@ -3,7 +3,7 @@
 
 import { Tokens } from "tokens.slint";
 import { Theme, Launcher } from "state.slint";
-import { Icons, Icon, Glass, PrimaryButton, SecondaryButton, Chip, PageHeader } from "widgets.slint";
+import { Icons, Icon, Glass, PrimaryButton, SecondaryButton, Chip, PageHeader, FocusRing, ScrollHint } from "widgets.slint";
 import { GhostButton, AccentButton } from "controls.slint";
 import { InstanceData } from "data.slint";
 
@@ -33,7 +33,7 @@ component Tile inherits Rectangle {
             image-fit: cover;
             animate width, height { duration: Tokens.spring-gentle-duration * Theme.motion; easing: Tokens.spring-gentle-easing; }
         }
-        Rectangle { background: @linear-gradient(180deg, #0b0e1300 30%, #0b0e13eb 100%); }
+        Rectangle { background: @linear-gradient(180deg, #0b0e1300 15%, #0b0e13c7 55%, #0b0e13f7 100%); }
         Chip { x: 16px * root.s; y: 16px * root.s; text: root.data.loader; strong: true; font-size: 11px * root.s; }
         if root.data.running: Rectangle {
             x: parent.width - self.width - 14px * root.s;
@@ -60,7 +60,7 @@ component Tile inherits Rectangle {
             Text {
                 text: @tr("Minecraft {} · {} mods", root.data.version, root.data.mods);
                 font-size: 12.5px * root.s;
-                color: Tokens.color-text-muted;
+                color: Theme.text-muted;
                 overflow: elide;
             }
         }
@@ -72,6 +72,7 @@ component Tile inherits Rectangle {
         animate border-color { duration: Tokens.duration-fast; }
     }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    FocusRing { radius: Tokens.radius-lg * root.s; activate => { root.clicked(); } }
 }
 
 component NewTile inherits Rectangle {
@@ -111,10 +112,11 @@ component NewTile inherits Rectangle {
             text: @tr("Fabric 1.21.11 with the Vesper essentials");
             horizontal-alignment: center;
             font-size: 12.5px * root.s;
-            color: Tokens.color-text-muted;
+            color: Theme.text-muted;
         }
     }
     t := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    FocusRing { radius: Tokens.radius-lg * root.s; activate => { root.clicked(); } }
 }
 
 component InfoRow inherits HorizontalLayout {
@@ -123,8 +125,8 @@ component InfoRow inherits HorizontalLayout {
     in property <string> value;
     in property <float> s: 1;
     spacing: 10px * root.s;
-    VerticalLayout { alignment: center; Icon { icon: root.icon; size: 16px * root.s; color: Tokens.color-text-secondary; } }
-    Text { text: root.label; vertical-alignment: center; font-size: 13px * root.s; color: Tokens.color-text-secondary; }
+    VerticalLayout { alignment: center; Icon { icon: root.icon; size: 16px * root.s; color: Theme.text-secondary; } }
+    Text { text: root.label; vertical-alignment: center; font-size: 13px * root.s; color: Theme.text-secondary; }
     Rectangle { }
     Text { text: root.value; vertical-alignment: center; font-size: 13px * root.s; font-weight: Tokens.font-weight-medium; color: Tokens.color-text; overflow: elide; }
 }
@@ -141,10 +143,14 @@ export component InstancesView inherits Rectangle {
     in property <length> frost-height;
     callback open-settings();
     callback open-content();
+    callback open-accounts();
 
     property <bool> has-any: Launcher.instances.length > 0;
+    in property <bool> loading;
+    property <bool> needs-account: !root.loading && !Launcher.has-account && !root.launching;
     property <InstanceData> current: root.has-any ? Launcher.instances[Math.min(Launcher.selected, Launcher.instances.length - 1)] : { name: "" };
     property <length> panel-w: 360px * root.s;
+    property <length> panel-h: root.height - root.content-y - root.margin * 0.8;
     property <length> gap: 20px * root.s;
 
     header := PageHeader {
@@ -192,7 +198,7 @@ export component InstancesView inherits Rectangle {
     property <length> tile-h: root.tile-w * 0.56;
     property <int> count: Launcher.instances.length + 1;
 
-    Flickable {
+    grid := Flickable {
         x: root.margin - 12px;
         y: root.content-y - 12px;
         width: root.grid-w + 24px;
@@ -218,7 +224,10 @@ export component InstancesView inherits Rectangle {
         }
     }
 
+    ScrollHint { x: grid.x; y: grid.y; width: grid.width; height: grid.height; viewport-y: grid.viewport-y; content-height: grid.content-height; view-height: grid.height; }
     if root.has-any: Glass {
+        // Dense text: the stronger fill keeps secondary text above 4.5:1 over the brighter art.
+        fill: Tokens.color-glass-fill-strong;
         x: root.width - root.margin - root.panel-w;
         y: root.content-y;
         width: root.panel-w;
@@ -231,8 +240,11 @@ export component InstancesView inherits Rectangle {
         VerticalLayout {
             padding: 14px * root.s;
             spacing: 0px;
+            // The cover shrinks (or goes) when the window is short, so actions and Play stay inside.
             Rectangle {
-                height: root.panel-w * 0.42;
+                property <length> room: root.panel-h - 400px * root.s;
+                height: self.room < 40px * root.s ? 0px : min(root.panel-w * 0.42, self.room);
+                visible: self.height > 0;
                 border-radius: (Tokens.radius-xl - 14px) * root.s + 4px;
                 clip: true;
                 Image { source: root.current.art; image-fit: cover; width: parent.width; height: parent.height; }
@@ -281,11 +293,14 @@ export component InstancesView inherits Rectangle {
                     face-width: root.panel-w - 166px * root.s;
                     face-height: 52px * root.s;
                     font-size: 17px * root.s;
-                    label: root.launching ? @tr("Starting {}%", Math.round(root.launch-progress * 100)) : Launcher.game-running ? @tr("Running") : @tr("Play");
-                    enabled: root.can-play && !Launcher.game-running;
+                    label: root.launching ? @tr("Starting {}%", Math.round(root.launch-progress * 100)) : Launcher.game-running ? @tr("Running") : root.needs-account ? @tr("Sign in") : @tr("Play");
+                    icon: root.needs-account ? Icons.user : Icons.play-solid;
+                    enabled: (root.can-play || root.needs-account) && !Launcher.game-running;
                     busy: root.launching;
                     progress: root.launch-progress;
-                    clicked => { Launcher.play(); }
+                    clicked => {
+                        if (root.needs-account) { root.open-accounts(); } else { Launcher.play(); }
+                    }
                 }
                 VerticalLayout {
                     alignment: center;

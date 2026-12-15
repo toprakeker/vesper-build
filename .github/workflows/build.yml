@@ -333,3 +333,53 @@ jobs:
           name: vesper-frame-${{ matrix.name }}
           if-no-files-found: warn
           path: dist/frame/*.png
+
+  # Launcher UI test: drives the real window with pointer/keyboard/scroll/drag events through every
+  # page, dialog and state at 9 window sizes / scale factors / languages / network states (software
+  # renderer, local mock servers, fresh sandbox user) and fails on new layout overflow, overlap,
+  # contrast, unnamed or dead controls and keyboard regressions (launcher/crates/ui/src/uitest,
+  # accepted findings in launcher/uitest-baseline.txt). Report + screenshots: artifact vesper-ui-test.
+
+  ui-test:
+    name: ui-test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: launcher
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: launcher
+          cache-on-failure: true
+
+      - name: Linux build deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libfontconfig1-dev libxkbcommon-dev libwayland-dev \
+            libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev fonts-dejavu-core
+
+      - name: Build (release, with element ids for the report)
+        env:
+          VESPER_UI_DEBUG_INFO: '1'
+        run: cargo build --release --locked -p vesper
+
+      - name: UI test (every page and state, real input events)
+        timeout-minutes: 40
+        run: ./target/release/vesper --ui-test ../dist/ui-test --shots jpg
+
+      - name: Upload UI test report and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vesper-ui-test
+          if-no-files-found: warn
+          path: |
+            dist/ui-test/report.md
+            dist/ui-test/report.json
+            dist/ui-test/*/report.json
+            dist/ui-test/*/shots/*.jpg

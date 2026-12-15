@@ -5373,6 +5373,7 @@ version = "0.2.0"
 dependencies = [
  "arboard",
  "directories",
+ "i-slint-core",
  "image",
  "png 0.17.16",
  "serde_json",
@@ -5384,6 +5385,7 @@ dependencies = [
  "vesper-import",
  "vesper-mods",
  "vesper-tokens",
+ "vtable",
  "windows-sys 0.59.0",
  "zip",
 ]

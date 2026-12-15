@@ -55,5 +55,20 @@ env -u WAYLAND_DISPLAY SLINT_BACKEND=winit-software xvfb-run -s "-screen 0 1920x
 
 Locally on a desktop: `cargo run -p vesper`. Headless screenshots: `vesper --screenshot <dir>`.
 
+### UI test (`vesper --ui-test <dir>`, `crates/ui/src/uitest`)
+
+Drives the real window (same callbacks and Rust logic as a normal start) with synthetic pointer, key,
+wheel and drag events through every page, dialog and state, as a fresh user (sandbox home: no Modrinth
+App, no Microsoft account; the network goes to a local mock of Modrinth/Mojang/Microsoft/GitHub, or is
+off). Nine configurations: 1280x800, 1920x1080, 1920x1080 at 150 % and 200 %, the minimum window size,
+1366x768 at 125 % in Turkish, 1280x800 in Turkish, offline, Modrinth down. After every step the frame is
+rendered and checked: text cut off / overlapping / clipped by its container, controls outside the window
+or overlapping, unnamed controls, WCAG AA contrast (text colour against the rendered background), small
+targets; a crawler clicks every control and reports the ones without a visible effect; keyboard steps
+check Tab focus + focus ring, Escape and Enter. `report.md` / `report.json` + a screenshot per state.
+Exit code 1 on a failing check that is not in `launcher/uitest-baseline.txt` (accepted findings).
+CI job `ui-test` runs it on every push (artifact `vesper-ui-test`). On the build PC:
+`tools/uitest-remote.sh <name> [--only 1280x800,min-size] [--no-crawl]`.
+
 Linux build deps: `libfontconfig1-dev` (or a pkg-config shim pointing at `libfontconfig.so.1`, see
 `tools/remote-build.sh`). Tests use recorded fixtures in `crates/core/tests/fixtures` and never touch the network.

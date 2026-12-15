@@ -1,0 +1,3 @@
+# Accepted findings of `vesper --ui-test` (launcher/crates/ui/src/uitest). A failing check whose
+# "check | what" text contains one of these lines does not fail the run. Keep this short: fix instead.
+# docs/PUBLIC-RELEASE-QA-LAUNCHER.md lists why each one is accepted.

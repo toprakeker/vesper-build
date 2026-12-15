@@ -12,6 +12,9 @@ export component DialogLayer inherits Modal {
     panel-width: (Launcher.dialog == 3 ? 680px : 500px) * root.s;
     panel-height: min(640px * root.s, col.preferred-height);
     dismiss => { Launcher.dialog-cancel(); }
+    changed open => {
+        if (self.open && (Launcher.dialog == 3 || (Launcher.dialog == 2 && Launcher.dialog-danger))) { cancel.focus-button(); }
+    }
 
     col := VerticalLayout {
         padding: 24px * root.s;
@@ -32,13 +35,17 @@ export component DialogLayer inherits Modal {
                 spacing: 6px * root.s;
                 horizontal-stretch: 1;
                 Text { text: Launcher.dialog-title; font-family: Tokens.font-family-display; font-weight: Tokens.font-weight-bold; font-size: 20px * root.s; color: Tokens.color-text; wrap: word-wrap; }
-                if Launcher.dialog-body != "": Text { text: Launcher.dialog-body; font-size: 13.5px * root.s; color: Tokens.color-text-muted; wrap: word-wrap; }
+                if Launcher.dialog-body != "": Text { text: Launcher.dialog-body; font-size: 13.5px * root.s; color: Theme.text-muted; wrap: word-wrap; }
             }
         }
         if Launcher.dialog == 1: TextField {
             s: root.s;
             text <=> Launcher.dialog-input;
-            accepted => { Launcher.dialog-accept(); }
+            // Ready to type: the field has focus and the proposed name is selected.
+            init => { self.focus-input(); }
+            accepted => {
+                if (Launcher.dialog-input != "") { Launcher.dialog-accept(); }
+            }
         }
         if Launcher.dialog-list.length > 0: VerticalLayout {
             spacing: 4px * root.s;
@@ -56,7 +63,7 @@ export component DialogLayer inherits Modal {
                     padding: 12px * root.s;
                     spacing: 4px * root.s;
                     Text { text: @tr("Likely cause: {}", Launcher.crash-culprit); font-weight: Tokens.font-weight-semibold; font-size: 14px * root.s; color: Tokens.color-text; }
-                    Text { text: Launcher.crash-evidence; font-size: 12.5px * root.s; color: Tokens.color-text-muted; wrap: word-wrap; }
+                    Text { text: Launcher.crash-evidence; font-size: 12.5px * root.s; color: Theme.text-muted; wrap: word-wrap; }
                 }
             }
             Caps { s: root.s; text: @tr("LAST LOG LINES"); }
@@ -69,7 +76,7 @@ export component DialogLayer inherits Modal {
                     padding: 10px * root.s;
                     spacing: 1px;
                     alignment: end;
-                    for l in Launcher.crash-tail: Text { text: l; font-family: "monospace"; font-size: 11px * root.s; color: Tokens.color-text-muted; overflow: elide; }
+                    for l in Launcher.crash-tail: Text { text: l; font-family: "monospace"; font-size: 11px * root.s; color: Theme.text-muted; overflow: elide; }
                 }
             }
         }
@@ -80,9 +87,11 @@ export component DialogLayer inherits Modal {
             if Launcher.dialog == 3: GhostButton { s: root.s; icon: Icons.scroll-text; label: @tr("Full log"); clicked => { Launcher.dialog = 0; Launcher.open-logs(); } }
             if Launcher.dialog == 3 && Launcher.crash-culprit != "": GhostButton { s: root.s; icon: Icons.power; label: @tr("Disable it"); clicked => { Launcher.disable-culprit(); } }
             Rectangle { horizontal-stretch: 1; }
-            SecondaryButton { button-height: 40px * root.s; font-size: 13px * root.s; label: Launcher.dialog == 3 ? @tr("Close") : @tr("Cancel"); clicked => { Launcher.dialog-cancel(); } }
+            cancel := SecondaryButton { button-height: 40px * root.s; font-size: 13px * root.s; label: Launcher.dialog == 3 ? @tr("Close") : @tr("Cancel"); clicked => { Launcher.dialog-cancel(); } }
             if Launcher.dialog != 3: AccentButton {
                 s: root.s;
+                // Enter confirms a harmless question; a destructive one starts on Cancel.
+                init => { if (Launcher.dialog == 2 && !Launcher.dialog-danger) { self.focus-button(); } }
                 label: Launcher.dialog-confirm;
                 danger: Launcher.dialog-danger;
                 enabled: Launcher.dialog != 1 || Launcher.dialog-input != "";
@@ -122,7 +131,7 @@ export component TaskCard inherits Glass {
                 horizontal-stretch: 1;
                 spacing: 2px;
                 Text { text: Launcher.busy ? Launcher.busy-title : Launcher.game-status; font-weight: Tokens.font-weight-semibold; font-size: 13.5px * root.s; color: Tokens.color-text; overflow: elide; }
-                if Launcher.busy && Launcher.busy-detail != "": Text { text: Launcher.busy-detail; font-size: 12px * root.s; color: Tokens.color-text-muted; overflow: elide; }
+                if Launcher.busy && Launcher.busy-detail != "": Text { text: Launcher.busy-detail; font-size: 12px * root.s; color: Theme.text-muted; overflow: elide; }
             }
             if Launcher.busy && Launcher.busy-cancellable: GhostButton { s: root.s; icon: Icons.x; accessible-label: @tr("Cancel"); clicked => { Launcher.cancel-busy(); } }
             if !Launcher.busy && Launcher.game-running: GhostButton { s: root.s; icon: Icons.scroll-text; accessible-label: @tr("Log"); clicked => { Launcher.open-logs(); } }

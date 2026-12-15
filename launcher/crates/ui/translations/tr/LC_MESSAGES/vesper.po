@@ -25,6 +25,9 @@ msgstr "Hesaplar"
 msgid "Sign in with your Microsoft account, or use the account from the Modrinth App."
 msgstr "Microsoft hesabınla giriş yap ya da Modrinth App'teki hesabı kullan."
 
+msgid "Sign in with the Microsoft account you play Minecraft with."
+msgstr "Minecraft oynadığın Microsoft hesabıyla giriş yap."
+
 msgid "Minecraft: Java Edition"
 msgstr "Minecraft: Java Edition"
 
@@ -34,14 +37,20 @@ msgstr "Kontrol ediliyor"
 msgid "Signed in"
 msgstr "Giriş yapıldı"
 
-msgid "Needs attention"
-msgstr "İlgi gerekiyor"
+msgid "Not signed in"
+msgstr "Giriş yapılmadı"
+
+msgid "Action needed"
+msgstr "İşlem gerekli"
 
 msgid "Login"
 msgstr "Giriş"
 
 msgid "valid for {}"
 msgstr "{} geçerli"
+
+msgid "not signed in"
+msgstr "giriş yapılmadı"
 
 msgid "expired"
 msgstr "süresi doldu"
@@ -154,14 +163,23 @@ msgstr "Tekrar dene"
 msgid "Done"
 msgstr "Tamam"
 
-msgid "Add your Minecraft account right in Vesper and switch between accounts. The Modrinth App account still works too."
-msgstr "Minecraft hesabını doğrudan Vesper'e ekle ve hesaplar arasında geçiş yap. Modrinth App hesabı da çalışmaya devam ediyor."
+msgid "Account"
+msgstr "Hesap"
 
-msgid "Vesper plays on its own now"
-msgstr "Vesper artık oyunu kendisi açıyor"
+msgid "Add your Minecraft account right in Vesper and switch between accounts any time."
+msgstr "Minecraft hesabını doğrudan Vesper'e ekle, hesaplar arasında istediğin zaman geçiş yap."
+
+msgid "Launcher"
+msgstr "Launcher"
+
+msgid "One button to play"
+msgstr "Tek düğmeyle oyna"
 
 msgid "Play installs Minecraft, Fabric and Java by itself and starts the game with your account."
 msgstr "Oyna, Minecraft'ı, Fabric'i ve Java'yı kendisi kurar ve oyunu hesabınla başlatır."
+
+msgid "Mods"
+msgstr "Modlar"
 
 msgid "Mods, packs and shaders from Modrinth"
 msgstr "Modrinth'ten mod, paket ve gölgelendirici"
@@ -175,20 +193,11 @@ msgstr "Ana sayfa"
 msgid "Instances"
 msgstr "Profiller"
 
-msgid "Mods"
-msgstr "Modlar"
-
-msgid "Notifications"
-msgstr "Bildirimler"
-
 msgid "Settings"
 msgstr "Ayarlar"
 
 msgid "Account: {}"
 msgstr "Hesap: {}"
-
-msgid "Action needed"
-msgstr "İşlem gerekli"
 
 msgid "Dismiss"
 msgstr "Kapat"
@@ -214,8 +223,11 @@ msgstr "Kaynak paketleri"
 msgid "Shaders"
 msgstr "Gölgelendiriciler"
 
+msgid "Sort by"
+msgstr "Sıralama"
+
 msgid "Relevance"
-msgstr "İlgi"
+msgstr "En alakalı"
 
 msgid "Downloads"
 msgstr "İndirme"
@@ -240,6 +252,9 @@ msgstr "Sürümlerini görmek için soldan bir şey seç."
 
 msgid "VERSION"
 msgstr "SÜRÜM"
+
+msgid "Version"
+msgstr "Sürüm"
 
 msgid "No version for this instance's Minecraft version."
 msgstr "Bu profilin Minecraft sürümü için sürüm yok."
@@ -310,6 +325,9 @@ msgstr "Paylaş (mclo.gs)"
 msgid "No log yet. Start the game and its output shows up here."
 msgstr "Henüz günlük yok. Oyunu başlat, çıktısı burada görünür."
 
+msgid "No log line matches \"{}\"."
+msgstr "\"{}\" ile eşleşen günlük satırı yok."
+
 msgid "Worlds"
 msgstr "Dünyalar"
 
@@ -337,8 +355,14 @@ msgstr "Filtrele"
 msgid "Nothing matches \"{}\"."
 msgstr "\"{}\" ile eşleşen bir şey yok."
 
-msgid "Nothing here yet."
-msgstr "Burada henüz bir şey yok."
+msgid "No mods yet. Add some from Modrinth; Vesper checks what they need."
+msgstr "Henüz mod yok. Modrinth'ten ekle; Vesper neye ihtiyaç duyduklarını kontrol eder."
+
+msgid "No resource packs yet."
+msgstr "Henüz kaynak paketi yok."
+
+msgid "No shader packs yet. Shader packs need the Iris mod."
+msgstr "Henüz gölgelendirici paketi yok. Gölgelendirici paketleri Iris modunu gerektirir."
 
 msgid "No worlds yet. Singleplayer worlds you create show up here."
 msgstr "Henüz dünya yok. Oluşturduğun tek oyunculu dünyalar burada görünür."
@@ -372,6 +396,9 @@ msgstr "Başlıyor %{}"
 
 msgid "Running"
 msgstr "Çalışıyor"
+
+msgid "Sign in to play"
+msgstr "Oynamak için giriş yap"
 
 msgid "Play"
 msgstr "Oyna"
@@ -457,8 +484,8 @@ msgstr "Modrinth'te bulundu: takip edilir, güncellenebilir; {} tanesi bağıml�
 msgid "kept as local files"
 msgstr "yerel dosya olarak kalır"
 
-msgid "left out (Prestige injector, duplicate disabled copies)"
-msgstr "dışarıda kalır (Prestige injector, kapalı kopyalar)"
+msgid "left out (mod injectors, duplicate disabled copies)"
+msgstr "dışarıda bırakıldı (mod enjektörleri, kapalı kopyalar)"
 
 msgid "{} of the imported mods were turned off there and stay off."
 msgstr "İçe aktarılan modlardan {} tanesi orada kapalıydı, kapalı kalır."
@@ -538,6 +565,9 @@ msgstr ".mrpack dışa aktar"
 msgid "Delete"
 msgstr "Sil"
 
+msgid "Sign in"
+msgstr "Giriş yap"
+
 msgid "PERFORMANCE"
 msgstr "PERFORMANS"
 
@@ -568,9 +598,6 @@ msgstr "Genel"
 msgid "Launching"
 msgstr "Başlatma"
 
-msgid "Account"
-msgstr "Hesap"
-
 msgid "Java"
 msgstr "Java"
 
@@ -585,9 +612,6 @@ msgstr "Hakkında"
 
 msgid "Profile"
 msgstr "Profil"
-
-msgid "Version"
-msgstr "Sürüm"
 
 msgid "Memory & Java"
 msgstr "Bellek ve Java"
@@ -610,17 +634,23 @@ msgstr "LAUNCHER"
 msgid "INSTANCE"
 msgstr "PROFİL"
 
+msgid "No setting matches \"{}\"."
+msgstr "\"{}\" ile eşleşen ayar yok."
+
 msgid "Language"
 msgstr "Dil"
 
-msgid "Turkish is the default."
-msgstr "Varsayılan Türkçe."
+msgid "On the first start Vesper follows your system language."
+msgstr "Vesper ilk açılışta sistem dilini kullanır."
 
 msgid "Accent colour"
 msgstr "Vurgu rengi"
 
 msgid "Play button, selection rings and highlights."
 msgstr "Oyna düğmesi, seçim halkaları ve vurgular."
+
+msgid "Accent colour {}"
+msgstr "Vurgu rengi {}"
 
 msgid "Animations"
 msgstr "Animasyonlar"
@@ -637,8 +667,8 @@ msgstr "Sayfa kaydırma yerine yumuşak geçiş."
 msgid "Keyboard shortcuts"
 msgstr "Klavye kısayolları"
 
-msgid "Ctrl+Enter Play · Ctrl+1/2/3 pages · Ctrl+, settings · Ctrl+L log · Ctrl+K add content · Esc closes dialogs"
-msgstr "Ctrl+Enter Oyna · Ctrl+1/2/3 sayfalar · Ctrl+, ayarlar · Ctrl+L günlük · Ctrl+K içerik ekle · Esc pencereleri kapatır"
+msgid "Tab moves between controls, Enter or Space presses them · Ctrl+Enter Play · Ctrl+1/2/3 pages · Ctrl+4 accounts · Ctrl+, settings · Ctrl+L log · Ctrl+K add content · Esc closes dialogs"
+msgstr "Tab denetimler arasında gezinir, Enter ya da Boşluk basar · Ctrl+Enter Oyna · Ctrl+1/2/3 sayfalar · Ctrl+4 hesaplar · Ctrl+, ayarlar · Ctrl+L günlük · Ctrl+K içerik ekle · Esc pencereleri kapatır"
 
 msgid "When the game starts"
 msgstr "Oyun başladığında"
@@ -676,14 +706,11 @@ msgstr "Bilgisayarla başlat"
 msgid "Opens Vesper minimised when you sign in."
 msgstr "Oturum açtığında Vesper'i küçültülmüş açar."
 
-msgid "Discord status"
-msgstr "Discord durumu"
-
-msgid "Show \"Playing Minecraft with Vesper\" in Discord while the game runs."
-msgstr "Oyun açıkken Discord'da \"Vesper ile Minecraft oynuyor\" göster."
-
 msgid "{} · valid for {}"
 msgstr "{} · {} geçerli"
+
+msgid "No account yet"
+msgstr "Henüz hesap yok"
 
 msgid "Login needs a refresh"
 msgstr "Girişin yenilenmesi gerekiyor"
@@ -696,6 +723,9 @@ msgstr "Girişi otomatik yenile"
 
 msgid "Microsoft accounts renew silently before Play. For the Modrinth App account, Vesper starts the Modrinth App minimised for a few seconds, then closes it."
 msgstr "Microsoft hesapları Oyna'dan önce sessizce yenilenir. Modrinth App hesabı için Vesper Modrinth App'i birkaç saniyeliğine küçültülmüş açar, sonra kapatır."
+
+msgid "Microsoft accounts renew silently before Play."
+msgstr "Microsoft hesapları Oyna'dan önce sessizce yenilenir."
 
 msgid "Auto refresh"
 msgstr "Otomatik yenile"
@@ -787,8 +817,8 @@ msgstr "Veri"
 msgid "Check for launcher updates"
 msgstr "Launcher güncellemelerini kontrol et"
 
-msgid "Looks at Vesper's GitHub releases when the launcher starts."
-msgstr "Launcher açılırken Vesper'in GitHub sürümlerine bakar."
+msgid "Looks for a newer Vesper release when the launcher starts."
+msgstr "Launcher açılırken yeni bir Vesper sürümü olup olmadığına bakar."
 
 msgid "Update channel"
 msgstr "Güncelleme kanalı"
@@ -805,14 +835,14 @@ msgstr "Vesper {}"
 msgid "Check now"
 msgstr "Şimdi kontrol et"
 
-msgid "Private build for Toprak. Native Rust + Slint."
-msgstr "Toprak'a özel sürüm. Yerel Rust + Slint."
+msgid "A launcher for Minecraft: Java Edition. Not an official Minecraft product; not approved by or associated with Mojang or Microsoft."
+msgstr "Minecraft: Java Edition için bir launcher. Resmî bir Minecraft ürünü değildir; Mojang ya da Microsoft tarafından onaylanmamıştır ve onlarla bağlantılı değildir."
 
 msgid "Open-source parts"
 msgstr "Açık kaynak parçalar"
 
-msgid "Fonts: Poppins and Inter (SIL OFL 1.1). Icons: Lucide (ISC). UI: Slint. Content: Modrinth API."
-msgstr "Yazı tipleri: Poppins ve Inter (SIL OFL 1.1). Simgeler: Lucide (ISC). Arayüz: Slint. İçerik: Modrinth API."
+msgid "Fonts: Poppins and Inter (SIL OFL 1.1). Icons: Lucide (ISC). UI: Slint (royalty-free licence). Content: Modrinth API."
+msgstr "Yazı tipleri: Poppins ve Inter (SIL OFL 1.1). Simgeler: Lucide (ISC). Arayüz: Slint (telifsiz lisans). İçerik: Modrinth API."
 
 msgid "Subtitle"
 msgstr "Alt başlık"
@@ -820,11 +850,26 @@ msgstr "Alt başlık"
 msgid "Shown under the name on Home."
 msgstr "Ana sayfada adın altında görünür."
 
+msgid "Optional"
+msgstr "İsteğe bağlı"
+
 msgid "Cover art"
 msgstr "Kapak görseli"
 
 msgid "Built-in art, or your own image (PNG/JPG path)."
 msgstr "Hazır görsel ya da kendi resmin (PNG/JPG yolu)."
+
+msgid "Dusk"
+msgstr "Alacakaranlık"
+
+msgid "Skyline"
+msgstr "Silüet"
+
+msgid "Meadow"
+msgstr "Çayır"
+
+msgid "Canyon"
+msgstr "Kanyon"
 
 msgid "Path to an image (optional)"
 msgstr "Resim yolu (isteğe bağlı)"
@@ -873,6 +918,9 @@ msgstr "JVM argümanları"
 
 msgid "G1 defaults. -XX:+UseCompactObjectHeaders is always removed."
 msgstr "G1 varsayılanları. -XX:+UseCompactObjectHeaders her zaman çıkarılır."
+
+msgid "No Java at this path. Play will fail until you fix it or empty the field (automatic)."
+msgstr "Bu yolda Java yok. Düzeltene ya da alanı boşaltana (otomatik) kadar Oyna çalışmaz."
 
 msgid "Path to java/javaw. Empty = automatic (Java 21 from Mojang)."
 msgstr "java/javaw yolu. Boş = otomatik (Mojang'dan Java 21)."

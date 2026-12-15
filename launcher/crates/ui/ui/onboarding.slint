@@ -20,6 +20,8 @@ component PresetCard inherits Rectangle {
     accessible-role: checkbox;
     accessible-checked: root.p.selected;
     accessible-label: root.p.title;
+    accessible-enabled: root.p.available;
+    accessible-action-default => { if (root.p.available) { root.toggled(!root.p.selected); } }
     t := TouchArea {
         enabled: root.p.available;
         mouse-cursor: pointer;
@@ -35,9 +37,9 @@ component PresetCard inherits Rectangle {
             horizontal-stretch: 1;
             HorizontalLayout {
                 spacing: 6px * root.s;
-                Text { text: root.p.title; font-weight: Tokens.font-weight-semibold; font-size: 14px * root.s; color: root.p.available ? Tokens.color-text : Tokens.color-text-muted; overflow: elide; }
+                Text { text: root.p.title; font-weight: Tokens.font-weight-semibold; font-size: 14px * root.s; color: root.p.available ? Tokens.color-text : Theme.text-muted; overflow: elide; }
             }
-            Text { text: root.p.available ? root.p.description : root.p.note; font-size: 12px * root.s; color: root.p.available ? Tokens.color-text-muted : Tokens.color-warning; wrap: word-wrap; overflow: elide; height: 12px * root.s * 1.35 * 2; }
+            Text { text: root.p.available ? root.p.description : root.p.note; font-size: 12px * root.s; color: root.p.available ? Theme.text-muted : Tokens.color-warning; wrap: word-wrap; overflow: elide; height: 12px * root.s * 1.35 * 2; }
         }
         VerticalLayout {
             alignment: center;
@@ -68,7 +70,7 @@ export component OnboardingModal inherits Modal {
                 spacing: 4px;
                 horizontal-stretch: 1;
                 Text { text: @tr("Set up {}", root.instance-name); font-family: Tokens.font-family-display; font-weight: Tokens.font-weight-bold; font-size: 26px * root.s; color: Tokens.color-text; }
-                Text { text: @tr("Pick what to add before the first start. Everything comes from Modrinth; dependencies and conflicts are checked for you. You can change all of it later under Mods."); font-size: 13px * root.s; color: Tokens.color-text-muted; wrap: word-wrap; }
+                Text { text: @tr("Pick what to add before the first start. Everything comes from Modrinth; dependencies and conflicts are checked for you. You can change all of it later under Mods."); font-size: 13px * root.s; color: Theme.text-muted; wrap: word-wrap; }
             }
         }
         flick := Flickable {
@@ -117,7 +119,7 @@ export component OnboardingModal inherits Modal {
             Text {
                 text: @tr("Renderer mods replace each other: keep either Sodium or Polydium unless you know both work together.");
                 font-size: 12px * root.s;
-                color: Tokens.color-text-secondary;
+                color: Theme.text-secondary;
                 wrap: word-wrap;
                 vertical-alignment: center;
                 horizontal-stretch: 1;

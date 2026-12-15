@@ -127,8 +127,8 @@ impl MsaError {
             MsaError::XErr(code) => xerr_message(*code, tr),
             MsaError::AppNotApproved => m(
                 tr,
-                ("Waiting for Mojang's approval", "Your Microsoft and Xbox sign-in worked, but this Vesper build's Microsoft app is not approved by Mojang yet. Mojang reviews new launchers before they may sign in to Minecraft; the request is in. Until then, use the account from the Modrinth App."),
-                ("Mojang onayı bekleniyor", "Microsoft ve Xbox girişin çalıştı, ama bu Vesper sürümünün Microsoft uygulaması henüz Mojang onaylı değil. Mojang yeni launcher'ları Minecraft girişine izin vermeden önce inceliyor; başvuru yapıldı. O zamana kadar Modrinth App'teki hesabı kullan."),
+                ("Waiting for Mojang's approval", "Your Microsoft and Xbox sign-in worked, but Mojang has not approved Vesper for Minecraft sign-in yet. Mojang reviews every new launcher first; Vesper has applied. Trying again will not help before then. Until then, use the account from the Modrinth App."),
+                ("Mojang onayı bekleniyor", "Microsoft ve Xbox girişin çalıştı, ama Mojang Vesper'in Minecraft girişini henüz onaylamadı. Mojang her yeni launcher'ı önce inceliyor; Vesper başvurdu. O zamana kadar tekrar denemek işe yaramaz. O zamana kadar Modrinth App'teki hesabı kullan."),
             ),
             MsaError::Minecraft { status } => {
                 let mut u = m(tr, ("Minecraft sign-in failed", "Minecraft's servers did not accept the sign-in. Try again in a minute."), ("Minecraft girişi başarısız", "Minecraft sunucuları girişi kabul etmedi. Bir dakika sonra tekrar dene."));
@@ -242,6 +242,6 @@ mod tests {
         }
         assert!(MsaError::XErr(42).user_message(false).body.contains("XErr 42"));
         assert!(MsaError::AppNotApproved.user_message(false).title.contains("Mojang's approval"));
-        assert!(MsaError::AppNotApproved.user_message(false).body.contains("not approved by Mojang yet"));
+        assert!(MsaError::AppNotApproved.user_message(false).body.contains("Mojang has not approved Vesper"));
     }
 }

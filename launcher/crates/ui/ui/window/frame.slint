@@ -14,6 +14,7 @@
 // and `native-max-pressed` (see `src/window_frame.rs`).
 
 import { Tokens } from "tokens.slint";
+import { Theme } from "../state.slint";
 import { Icon } from "../widgets.slint";
 
 export global FrameKind {
@@ -68,7 +69,7 @@ export component CaptionButton inherits Rectangle {
         size: root.size * (root.kind == 1 ? 0.42 : 0.5);
         color: root.is-close && root.hovered ? Tokens.color-on-accent
             : root.hovered ? Tokens.color-text
-            : root.active ? Tokens.color-text-muted : Tokens.color-text-secondary;
+            : root.active ? Theme.text-muted : Theme.text-secondary;
         animate color { duration: Tokens.duration-fast; }
     }
     touch := TouchArea {

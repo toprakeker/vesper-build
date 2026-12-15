@@ -116,6 +116,9 @@ impl Settings {
         }
         self.download_concurrency = self.download_concurrency.clamp(1, 16);
         self.default_memory_mb = self.default_memory_mb.clamp(1024, 65536);
+        if let Some((_, new)) = OLD_ACCENTS.iter().find(|(old, _)| old.eq_ignore_ascii_case(&self.accent)) {
+            self.accent = (*new).into();
+        }
         if parse_hex_colour(&self.accent).is_none() {
             self.accent = Settings::default().accent;
         }
@@ -139,14 +142,18 @@ pub fn parse_hex_colour(s: &str) -> Option<(u8, u8, u8)> {
 }
 
 /// Accent presets offered in Settings (electric blue first).
+/// Accent colours. Each keeps white text on it at 4.5:1 or more (Play, selected tabs, badges).
 pub const ACCENTS: &[(&str, &str)] = &[
     ("Electric blue", "#3347F5"),
-    ("Violet", "#7C5CFF"),
-    ("Sky", "#1E9BF0"),
-    ("Mint", "#19B67A"),
-    ("Amber", "#F59E0B"),
-    ("Rose", "#F0446C"),
+    ("Violet", "#6D45F5"),
+    ("Sky", "#0B76C2"),
+    ("Mint", "#0E8558"),
+    ("Amber", "#B45309"),
+    ("Rose", "#D02550"),
 ];
+
+/// Accents of older versions that were too light for white text, mapped to their new shade.
+const OLD_ACCENTS: &[(&str, &str)] = &[("#7C5CFF", "#6D45F5"), ("#1E9BF0", "#0B76C2"), ("#19B67A", "#0E8558"), ("#F59E0B", "#B45309"), ("#F0446C", "#D02550")];
 
 #[cfg(test)]
 mod tests {

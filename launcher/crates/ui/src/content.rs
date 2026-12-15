@@ -313,7 +313,7 @@ pub fn search(app: &AppWindow, shared: &Shared) {
                     drop(st);
                     fetch_browse_icons(app, &shared2);
                 }
-                Err(e) => l.set_browse_error(ss(tf!("Modrinth did not answer: {}", "Modrinth yanıt vermedi: {}", e))),
+                Err(e) => l.set_browse_error(ss(crate::app::explain_error(&e.to_string()))),
             }
         },
     );
@@ -627,7 +627,7 @@ pub fn open_onboarding(app: &AppWindow, shared: &Shared) {
                     st.presets = items;
                     push_presets(app, &st);
                 }
-                Err(e) => l.set_presets_error(ss(tf!("Could not load the list from Modrinth: {}. You can skip and add mods later.", "Liste Modrinth'ten alınamadı: {}. Atlayıp modları sonra ekleyebilirsin.", e))),
+                Err(e) => l.set_presets_error(ss(tf!("{} You can skip this and add mods later under Mods.", "{} Bunu atlayıp modları sonra Modlar'dan ekleyebilirsin.", crate::app::explain_error(&e.to_string())))),
             }
         },
     );

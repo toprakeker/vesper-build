@@ -34,9 +34,13 @@ slint = { version = "1.19", default-features = false, features = [
     "unstable-winit-030",
 ] }
 png = "0.17"
+# UI test (`vesper --ui-test`, src/uitest): walks the live item tree (geometry, clipping, text metrics,
+# focus). Pinned to the exact Slint version.
+i-slint-core = { version = "=1.19.1", default-features = false }
+vtable = "0.5"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.59", features = ["Win32_System_SystemInformation"] }
+windows-sys = { version = "0.59", features = ["Win32_System_SystemInformation", "Win32_Globalization"] }
 
 [dev-dependencies]
 tempfile.workspace = true

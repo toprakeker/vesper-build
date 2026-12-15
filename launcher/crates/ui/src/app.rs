@@ -95,6 +95,21 @@ thread_local! {
     pub static LOG_TIMER: slint::Timer = slint::Timer::default();
 }
 
+#[cfg(test)]
+mod error_tests {
+    use super::explain_error;
+
+    #[test]
+    fn raw_errors_become_sentences() {
+        crate::i18n::set_language_for_test(false);
+        assert!(explain_error("http error for https://api.modrinth.com/v2/search: io: connection refused").starts_with("Could not reach Modrinth"));
+        assert!(explain_error("http error for https://piston-meta.mojang.com/x.json: http status: 503").contains("Mojang is having problems right now (error 503)"));
+        assert!(explain_error("file error: /x/y: No space left on device (os error 28)").starts_with("The disk is full"));
+        assert!(explain_error("file error: /home/a/instances: Permission denied (os error 13)").contains("/home/a/instances"));
+        assert_eq!(explain_error("Close the game first."), "Close the game first.");
+    }
+}
+
 pub fn ss(s: impl AsRef<str>) -> SharedString {
     SharedString::from(s.as_ref())
 }
@@ -103,8 +118,64 @@ pub fn strings(v: impl IntoIterator<Item = String>) -> ModelRc<SharedString> {
     ModelRc::new(VecModel::from(v.into_iter().map(SharedString::from).collect::<Vec<_>>()))
 }
 
+/// Which service a URL belongs to, in words a player knows.
+fn service_of(url: &str) -> String {
+    let host = url.trim_start_matches("https://").trim_start_matches("http://").split('/').next().unwrap_or("").to_string();
+    let named = [
+        ("modrinth.com", "Modrinth"),
+        ("mojang.com", "Mojang"),
+        ("minecraft.net", "Mojang"),
+        ("fabricmc.net", "Fabric"),
+        ("adoptium.net", "Adoptium (Java)"),
+        ("microsoftonline.com", "Microsoft"),
+        ("xboxlive.com", "Xbox Live"),
+        ("minecraftservices.com", "Minecraft"),
+        ("github.com", "GitHub"),
+        ("mclo.gs", "mclo.gs"),
+    ];
+    named.iter().find(|(h, _)| host.ends_with(h)).map(|(_, n)| n.to_string()).unwrap_or(host)
+}
+
+/// Turns a raw error (`http error for <url>: ...`, `file error: ...`) into a sentence a player can act
+/// on. Text that is already friendly comes back unchanged.
+pub fn explain_error(raw: &str) -> String {
+    let lower = raw.to_ascii_lowercase();
+    if let Some(rest) = raw.find("http error for ").map(|i| &raw[i + "http error for ".len()..]) {
+        let (url, msg) = rest.split_once(": ").unwrap_or((rest, ""));
+        let svc = service_of(url);
+        let m = msg.to_ascii_lowercase();
+        let status = m.split(|c: char| !c.is_ascii_digit()).find(|w| w.len() == 3).and_then(|w| w.parse::<u16>().ok());
+        return match status {
+            Some(429) => tf!("{} is busy (too many requests). Wait a minute and try again.", "{} şu an çok meşgul (çok fazla istek). Bir dakika bekleyip tekrar dene.", svc),
+            Some(s) if s >= 500 => tf!("{} is having problems right now (error {}). Try again in a few minutes.", "{} şu an sorun yaşıyor (hata {}). Birkaç dakika sonra tekrar dene.", svc, s),
+            Some(404) => tf!("{} does not have this file any more (error 404).", "{} bu dosyayı artık sunmuyor (hata 404).", svc),
+            Some(s) if (400..500).contains(&s) => tf!("{} refused the request (error {}).", "{} isteği reddetti (hata {}).", svc, s),
+            _ => tf!("Could not reach {}. Check your internet connection and try again.", "{} sunucusuna ulaşılamadı. İnternet bağlantını kontrol edip tekrar dene.", svc),
+        };
+    }
+    if lower.contains("no space left") || lower.contains("os error 28") || lower.contains("os error 112") || lower.contains("not enough space") {
+        return t("The disk is full. Free some space and try again.", "Disk dolu. Biraz yer açıp tekrar dene.").into();
+    }
+    if lower.contains("permission denied") || lower.contains("access is denied") || lower.contains("os error 13") || lower.contains("os error 5)") || lower.contains("read-only file system") {
+        let path = raw.split(": ").nth(1).filter(|p| p.contains('/') || p.contains('\\')).unwrap_or("");
+        return if path.is_empty() {
+            t("Vesper is not allowed to write there. Check the folder's permissions.", "Vesper oraya yazamıyor. Klasör izinlerini kontrol et.").into()
+        } else {
+            tf!("Vesper is not allowed to write to {}. Check the folder's permissions or pick another folder in Settings.", "Vesper {} konumuna yazamıyor. Klasör izinlerini kontrol et ya da Ayarlar'dan başka bir klasör seç.", path)
+        };
+    }
+    if lower.contains("sha1 mismatch") || lower.contains("checksum mismatch") {
+        return t("A download arrived damaged. Try again; Vesper downloads it fresh.", "Bir indirme bozuk geldi. Tekrar dene; Vesper dosyayı yeniden indirir.").into();
+    }
+    if let Some(rest) = raw.find("file error: ").map(|i| &raw[i + "file error: ".len()..]) {
+        return tf!("Could not read or write a file: {}", "Bir dosya okunamadı ya da yazılamadı: {}", rest);
+    }
+    raw.to_string()
+}
+
 /// Shows a toast (0 success, 1 warning, 2 info) for a few seconds.
 pub fn toast(app: &AppWindow, kind: i32, title: &str, body: &str) {
+    let body = if kind == 1 { explain_error(body) } else { body.to_string() };
     app.set_toast_kind(kind);
     app.set_toast_title(ss(title));
     app.set_toast_body(ss(body));
@@ -265,6 +336,7 @@ pub fn push_instances(app: &AppWindow, st: &State) {
         l.set_i_jvm(ss(vesper_core::instance::join_args(&cfg.jvm_args)));
         l.set_i_game_args(ss(vesper_core::instance::join_args(&cfg.game_args)));
         l.set_i_java(ss(cfg.java_path.clone().unwrap_or_default()));
+        l.set_i_java_missing(cfg.java_path.as_deref().is_some_and(|p| !p.trim().is_empty() && !std::path::Path::new(p.trim()).is_file()));
         l.set_i_width(ss(cfg.width.map(|w| w.to_string()).unwrap_or_default()));
         l.set_i_height(ss(cfg.height.map(|w| w.to_string()).unwrap_or_default()));
         l.set_i_fullscreen(cfg.fullscreen);

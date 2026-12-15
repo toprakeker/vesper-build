@@ -13,6 +13,7 @@ mod import;
 mod play;
 mod shot;
 mod system;
+mod uitest;
 mod window_frame;
 
 use slint::ComponentHandle;
@@ -55,6 +56,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(i) = args.iter().position(|a| a == "--screenshot") {
         let dir = args.get(i + 1).map(std::path::PathBuf::from).unwrap_or_else(|| "screenshots".into());
         return shot::run(&dir);
+    }
+    if args.iter().any(|a| a == "--ui-test") {
+        std::process::exit(uitest::run(&args));
     }
     if cli::wants_cli(&args) {
         std::process::exit(cli::run(&args));

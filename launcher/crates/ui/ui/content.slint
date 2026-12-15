@@ -3,7 +3,7 @@
 
 import { Tokens } from "tokens.slint";
 import { Theme, Launcher } from "state.slint";
-import { Icons, Icon, Glass, SecondaryButton, Toggle, Skeleton, PageHeader } from "widgets.slint";
+import { Icons, Icon, Glass, SecondaryButton, Toggle, Skeleton, PageHeader, FocusRing, ScrollHint } from "widgets.slint";
 import { TextField, GhostButton, AccentButton, IconTile, Badge, Segmented } from "controls.slint";
 import { ContentItem, WorldData, ShotData, LogLine } from "data.slint";
 
@@ -34,26 +34,26 @@ component ContentRow inherits Rectangle {
                     text: root.item.title;
                     font-weight: Tokens.font-weight-semibold;
                     font-size: 14.5px * root.s;
-                    color: root.item.enabled ? Tokens.color-text : Tokens.color-text-muted;
+                    color: root.item.enabled ? Tokens.color-text : Theme.text-muted;
                     overflow: elide;
                     vertical-alignment: center;
                 }
                 Text {
                     text: root.item.version;
                     font-size: 12px * root.s;
-                    color: Tokens.color-text-secondary;
+                    color: Theme.text-secondary;
                     vertical-alignment: center;
                     overflow: elide;
                 }
                 if root.item.update != "": VerticalLayout { alignment: center; Badge { s: root.s; text: @tr("Update {}", root.item.update); tint: Tokens.color-success; } }
-                if root.item.dependency: VerticalLayout { alignment: center; Badge { s: root.s; text: @tr("dependency"); tint: Tokens.color-text-muted; } }
+                if root.item.dependency: VerticalLayout { alignment: center; Badge { s: root.s; text: @tr("dependency"); tint: Theme.text-muted; } }
                 if root.item.source == "vesper": VerticalLayout { alignment: center; Badge { s: root.s; text: "Vesper"; } }
                 if root.item.source == "manual": VerticalLayout { alignment: center; Badge { s: root.s; text: @tr("added by hand"); tint: Tokens.color-warning; } }
             }
             Text {
                 text: root.item.required-by != "" ? @tr("Needed by {}", root.item.required-by) : root.item.description != "" ? root.item.description : root.item.file;
                 font-size: 12.5px * root.s;
-                color: Tokens.color-text-muted;
+                color: Theme.text-muted;
                 overflow: elide;
             }
         }
@@ -115,7 +115,7 @@ component WorldRow inherits Rectangle {
             horizontal-stretch: 1;
             spacing: 3px * root.s;
             Text { text: root.w.name; font-weight: Tokens.font-weight-semibold; font-size: 14.5px * root.s; color: Tokens.color-text; overflow: elide; }
-            Text { text: root.w.detail; font-size: 12.5px * root.s; color: Tokens.color-text-muted; overflow: elide; }
+            Text { text: root.w.detail; font-size: 12.5px * root.s; color: Theme.text-muted; overflow: elide; }
         }
         VerticalLayout { alignment: center; GhostButton { s: root.s; icon: Icons.archive; label: @tr("Back up"); clicked => { Launcher.backup-world(root.w.folder); } } }
         VerticalLayout { alignment: center; GhostButton { s: root.s; icon: Icons.folder-open; accessible-label: @tr("Open folder"); clicked => { Launcher.open-world(root.w.folder); } } }
@@ -135,6 +135,10 @@ component ShotTile inherits Rectangle {
         animate opacity { duration: Tokens.duration-fast; }
     }
     t := TouchArea { mouse-cursor: pointer; clicked => { Launcher.open-shot(root.shot.path); } }
+    accessible-role: button;
+    accessible-label: root.shot.name;
+    accessible-action-default => { Launcher.open-shot(root.shot.path); }
+    FocusRing { radius: Tokens.radius-lg; activate => { Launcher.open-shot(root.shot.path); } }
     HorizontalLayout {
         y: parent.height - self.height - 6px;
         height: 34px * root.s;
@@ -175,9 +179,9 @@ export component LogView inherits Rectangle {
                 selected <=> Launcher.log-level;
                 changed => { Launcher.log-filter-changed(); }
             }
-            Text { text: Launcher.log-source; font-size: 12px * root.s; color: Tokens.color-text-secondary; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
-            GhostButton { s: root.s; icon: Icons.copy; label: @tr("Copy"); clicked => { Launcher.copy-logs(); } }
-            GhostButton { s: root.s; icon: Icons.upload; label: @tr("Share (mclo.gs)"); clicked => { Launcher.upload-logs(); } }
+            Text { text: Launcher.log-source; font-size: 12px * root.s; color: Theme.text-secondary; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+            GhostButton { s: root.s; icon: Icons.copy; label: @tr("Copy"); enabled: Launcher.log-lines.length > 0; clicked => { Launcher.copy-logs(); } }
+            GhostButton { s: root.s; icon: Icons.upload; label: @tr("Share (mclo.gs)"); enabled: Launcher.log-lines.length > 0; clicked => { Launcher.upload-logs(); } }
             GhostButton { s: root.s; icon: Icons.folder-open; accessible-label: @tr("Open folder"); clicked => { Launcher.open-folder("logs"); } }
         }
         flick := Flickable {
@@ -192,13 +196,29 @@ export component LogView inherits Rectangle {
                 font-family: "monospace";
                 font-size: 12px * root.s;
                 overflow: elide;
-                color: l.level == 2 ? Tokens.color-danger : l.level == 1 ? Tokens.color-warning : l.level == 3 ? Theme.accent-hover : Tokens.color-text-muted;
+                color: l.level == 2 ? Tokens.color-danger : l.level == 1 ? Tokens.color-warning : l.level == 3 ? Theme.accent-hover : Theme.text-muted;
             }
-            if Launcher.log-lines.length == 0: Text {
-                y: 8px;
-                text: @tr("No log yet. Start the game and its output shows up here.");
-                font-size: 13px * root.s;
-                color: Tokens.color-text-secondary;
+            if Launcher.log-lines.length == 0 && Launcher.log-filter == "": VerticalLayout {
+                y: 40px * root.s;
+                width: flick.width;
+                height: self.preferred-height;
+                spacing: 12px * root.s;
+                HorizontalLayout { alignment: center; Icon { icon: Icons.scroll-text; size: 36px * root.s; color: Theme.text-faint; } }
+                Text {
+                    text: @tr("No log yet. Start the game and its output shows up here.");
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                    font-size: 14px * root.s;
+                    color: Theme.text-muted;
+                }
+            }
+            if Launcher.log-lines.length == 0 && Launcher.log-filter != "": Text {
+                y: 40px * root.s;
+                width: flick.width;
+                horizontal-alignment: center;
+                text: @tr("No log line matches \"{}\".", Launcher.log-filter);
+                font-size: 14px * root.s;
+                color: Theme.text-muted;
             }
         }
     }
@@ -270,9 +290,10 @@ export component ContentView inherits Rectangle {
                 text: t;
                 font-size: 13px * root.s;
                 font-weight: Tokens.font-weight-medium;
-                color: i == root.tab ? Tokens.color-on-accent : Tokens.color-text-muted;
+                color: i == root.tab ? Tokens.color-on-accent : Theme.text-muted;
             }
             tt := TouchArea { mouse-cursor: pointer; clicked => { Launcher.set-content-tab(i); } }
+            FocusRing { radius: self.height / 2; activate => { Launcher.set-content-tab(i); } }
         }
         Rectangle { }
         if root.tab <= 2: TextField {
@@ -296,7 +317,7 @@ export component ContentView inherits Rectangle {
     property <length> row-gap: 8px * root.s;
 
     // Mods / packs / shaders
-    if root.tab <= 2: Flickable {
+    if root.tab <= 2: cflick := Flickable {
         x: root.margin;
         y: root.list-y;
         width: root.width - root.margin * 2;
@@ -320,15 +341,20 @@ export component ContentView inherits Rectangle {
             height: self.preferred-height;
             spacing: 14px * root.s;
             alignment: start;
-            HorizontalLayout { alignment: center; Icon { icon: Icons.puzzle; size: 40px * root.s; color: Tokens.color-text-faint; } }
+            HorizontalLayout { alignment: center; Icon { icon: Icons.puzzle; size: 40px * root.s; color: Theme.text-faint; } }
             Text {
-                text: Launcher.content-filter != "" ? @tr("Nothing matches \"{}\".", Launcher.content-filter) : @tr("Nothing here yet.");
+                text: Launcher.content-filter != "" ? @tr("Nothing matches \"{}\".", Launcher.content-filter)
+                    : root.tab == 0 ? @tr("No mods yet. Add some from Modrinth; Vesper checks what they need.")
+                    : root.tab == 1 ? @tr("No resource packs yet.")
+                    : @tr("No shader packs yet. Shader packs need the Iris mod.");
+                wrap: word-wrap;
                 horizontal-alignment: center;
                 font-size: 15px * root.s;
-                color: Tokens.color-text-muted;
+                color: Theme.text-muted;
             }
             HorizontalLayout { alignment: center; AccentButton { s: root.s; icon: Icons.plus; label: @tr("Add content"); clicked => { Launcher.open-browser(); } } }
         }
+        ScrollHint { x: 10px - cflick.viewport-x; y: -cflick.viewport-y; width: cflick.width; height: cflick.height; viewport-y: cflick.viewport-y; content-height: cflick.content-height; view-height: cflick.height; }
     }
 
     // Worlds
@@ -351,7 +377,7 @@ export component ContentView inherits Rectangle {
             horizontal-alignment: center;
             text: @tr("No worlds yet. Singleplayer worlds you create show up here.");
             font-size: 15px * root.s;
-            color: Tokens.color-text-muted;
+            color: Theme.text-muted;
         }
     }
 
@@ -378,7 +404,7 @@ export component ContentView inherits Rectangle {
             horizontal-alignment: center;
             text: @tr("No screenshots yet. Press F2 in game.");
             font-size: 15px * root.s;
-            color: Tokens.color-text-muted;
+            color: Theme.text-muted;
         }
     }
 

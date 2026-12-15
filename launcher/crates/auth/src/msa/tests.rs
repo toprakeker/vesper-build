@@ -237,7 +237,7 @@ fn mojang_invalid_app_registration_means_not_approved() {
     let e = run_sign_in(&s).0.unwrap_err();
     assert_eq!(e, MsaError::AppNotApproved);
     assert!(e.user_message(false).title.contains("Waiting for Mojang"));
-    assert!(e.user_message(false).body.contains("not approved by Mojang yet"));
+    assert!(e.user_message(false).body.contains("Mojang has not approved Vesper"));
     // Other 403s and 429 are not confused with it.
     s.reset(LOGIN);
     s.on(LOGIN, 429, "{}");

@@ -1,7 +1,7 @@
 // Home: full-bleed artwork, the selected instance as the hero, Play, news and the instance strip.
 
 import { Tokens } from "tokens.slint";
-import { Icons, Icon, SolidIcon, Glass, PrimaryButton, SecondaryButton, Chip, Skeleton, Link } from "widgets.slint";
+import { Icons, Icon, SolidIcon, Glass, PrimaryButton, SecondaryButton, Chip, Skeleton, Link, FocusRing } from "widgets.slint";
 import { InstanceData, NewsData } from "data.slint";
 import { Launcher, Theme } from "state.slint";
 
@@ -76,6 +76,7 @@ component InstanceCard inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
+    FocusRing { radius: Tokens.radius-lg * root.s; activate => { root.clicked(); } }
 }
 
 component NewsItem inherits VerticalLayout {
@@ -102,7 +103,7 @@ component NewsItem inherits VerticalLayout {
             text: root.data.date;
             vertical-alignment: center;
             font-size: 12px * root.s;
-            color: Tokens.color-text-secondary;
+            color: Theme.text-secondary;
         }
         Rectangle { }
     }
@@ -116,7 +117,7 @@ component NewsItem inherits VerticalLayout {
     Text {
         text: root.data.body;
         font-size: 13px * root.s;
-        color: Tokens.color-text-muted;
+        color: Theme.text-muted;
         wrap: word-wrap;
         overflow: elide;
         height: 13px * root.s * 1.3 * 2;
@@ -158,9 +159,16 @@ export component HomePage inherits Rectangle {
     callback open-instance-settings();
     callback open-news();
     callback refresh-account();
+    callback open-accounts();
 
     property <InstanceData> current: root.instances[root.selected];
-    property <length> card-h: 196px * root.s;
+    // A fresh user (no account yet): Play becomes "Sign in to play" and opens the Accounts page.
+    property <bool> needs-account: !root.loading && !Launcher.has-account && !root.launching;
+    // Small windows (laptops at 125-200 % scaling): the instance strip shrinks, then steps aside so
+    // the hero and Play never collide with it.
+    property <length> strip-room: root.height - root.top - 16px * root.s - hero.preferred-height - 44px * root.s - 34px * root.s - root.margin * 0.8;
+    property <bool> show-strip: root.strip-room >= 110px * root.s;
+    property <length> card-h: Math.clamp(root.strip-room, 110px * root.s, 196px * root.s);
     property <length> cards-y: root.height - root.card-h - root.margin * 0.8;
     property <length> strip-label-y: root.cards-y - 34px * root.s;
     property <length> news-w: 340px * root.s;
@@ -172,7 +180,8 @@ export component HomePage inherits Rectangle {
         width: (root.show-news ? root.width - root.news-w - root.margin * 3 : root.width - root.margin * 2);
         height: self.preferred-height;
         // Anchored just above the instance strip, like a poster caption; the art keeps the space above.
-        y: max(root.top + 16px * root.s, root.strip-label-y - self.preferred-height - 44px * root.s);
+        y: root.show-strip ? max(root.top + 16px * root.s, root.strip-label-y - self.preferred-height - 44px * root.s)
+            : max(root.top + 16px * root.s, root.height - self.preferred-height - root.margin * 0.8);
         spacing: 0px;
         alignment: start;
 
@@ -186,8 +195,8 @@ export component HomePage inherits Rectangle {
             text: root.current.name;
             font-family: Tokens.font-family-display;
             font-weight: Tokens.font-weight-bold;
-            font-size: 68px * root.s;
-            letter-spacing: 68px * root.s * Tokens.font-tracking-display;
+            font-size: (root.height < 660px ? 50px : 68px) * root.s;
+            letter-spacing: (root.height < 660px ? 50px : 68px) * root.s * Tokens.font-tracking-display;
             color: Tokens.color-text;
             overflow: elide;
         }
@@ -196,7 +205,7 @@ export component HomePage inherits Rectangle {
             font-family: Tokens.font-family-display;
             font-weight: Tokens.font-weight-medium;
             font-size: 18px * root.s;
-            color: Tokens.color-text-muted;
+            color: Theme.text-muted;
             overflow: elide;
         }
         Rectangle { height: 30px * root.s; }
@@ -209,13 +218,16 @@ export component HomePage inherits Rectangle {
                 face-width: 188px * root.s;
                 face-height: 56px * root.s;
                 font-size: 18px * root.s;
-                label: root.launching ? @tr("Starting {}%", Math.round(root.launch-progress * 100)) : Launcher.game-running ? @tr("Running") : @tr("Play");
-                enabled: root.can-play && !Launcher.game-running;
+                label: root.launching ? @tr("Starting {}%", Math.round(root.launch-progress * 100)) : Launcher.game-running ? @tr("Running") : root.needs-account ? @tr("Sign in to play") : @tr("Play");
+                icon: root.needs-account ? Icons.user : Icons.play-solid;
+                enabled: (root.can-play || root.needs-account) && !Launcher.game-running;
                 busy: root.launching;
                 progress: root.launch-progress;
                 force-hover: root.force-hover;
                 force-press: root.force-press;
-                clicked => { root.play(); }
+                clicked => {
+                    if (root.needs-account) { root.open-accounts(); } else { root.play(); }
+                }
             }
             HorizontalLayout {
               spacing: 10px * root.s;
@@ -241,7 +253,7 @@ export component HomePage inherits Rectangle {
                             Text {
                                 text: @tr("Instance");
                                 font-size: 12px * root.s;
-                                color: Tokens.color-text-muted;
+                                color: Theme.text-muted;
                             }
                             Text {
                                 text: root.current.name + " · " + root.current.version;
@@ -255,7 +267,7 @@ export component HomePage inherits Rectangle {
                             Icon {
                                 icon: Icons.chevron-down;
                                 size: 18px * root.s;
-                                color: Tokens.color-text-muted;
+                                color: Theme.text-muted;
                             }
                         }
                     }
@@ -263,6 +275,7 @@ export component HomePage inherits Rectangle {
                         mouse-cursor: pointer;
                         clicked => { root.version-menu-open = !root.version-menu-open; }
                     }
+                    FocusRing { activate => { root.version-menu-open = !root.version-menu-open; } }
                 }
             }
             VerticalLayout {
@@ -311,7 +324,7 @@ export component HomePage inherits Rectangle {
                 wrap: word-wrap;
                 max-width: 520px * root.s;
             }
-            if !root.loading && !root.account-ok: Link {
+            if !root.loading && !root.account-ok && Launcher.has-account: Link {
                 text: @tr("Check again");
                 font-size: 14px * root.s;
                 vertical-alignment: center;
@@ -339,7 +352,7 @@ export component HomePage inherits Rectangle {
                 spacing: 10px * root.s;
                 VerticalLayout {
                     alignment: center;
-                    Icon { icon: Icons.newspaper; size: 18px * root.s; color: Tokens.color-text-muted; }
+                    Icon { icon: Icons.newspaper; size: 18px * root.s; color: Theme.text-muted; }
                 }
                 Text {
                     text: @tr("What's new");
@@ -376,11 +389,11 @@ export component HomePage inherits Rectangle {
     }
 
     // ---- Instance strip ----
-    HorizontalLayout {
+    if root.show-strip: HorizontalLayout {
         x: root.margin;
         y: root.strip-label-y;
         width: root.width - root.margin * 2;
-        height: 22px * root.s;
+        height: max(24px, 22px * root.s);
         Text {
             text: @tr("Your instances");
             vertical-alignment: center;
@@ -398,10 +411,14 @@ export component HomePage inherits Rectangle {
         }
     }
     property <length> gap: 18px * root.s;
-    property <int> count: root.instances.length;
-    // Four art cards plus a narrow "all instances" tile, like a shelf that continues.
+    // As many art cards as fit at a readable width (the rest are behind "All"), plus a narrow
+    // "all instances" tile, like a shelf that continues.
+    property <length> min-card-w: 210px * root.s;
+    property <int> fit: Math.max(1, Math.floor((root.width - root.margin * 2 + root.gap - 0.42 * root.min-card-w) / (root.min-card-w + root.gap)));
+    property <int> count: Math.min(root.instances.length, root.fit);
     property <length> card-w: (root.width - root.margin * 2 - root.count * root.gap) / (root.count + 0.42);
     for inst[i] in root.instances: InstanceCard {
+        visible: root.show-strip && i < root.count;
         x: root.margin + i * (root.card-w + root.gap);
         y: root.cards-y;
         width: root.card-w;
@@ -415,6 +432,7 @@ export component HomePage inherits Rectangle {
         }
     }
     all-tile := Rectangle {
+        visible: root.show-strip;
         x: root.margin + root.count * (root.card-w + root.gap);
         y: root.cards-y;
         width: root.width - root.margin - self.x;
@@ -427,6 +445,7 @@ export component HomePage inherits Rectangle {
         accessible-role: button;
         accessible-label: @tr("All instances");
         accessible-action-default => { root.open-instances(); }
+        clip: true;
         for d[k] in 9: Rectangle {
             property <length> pitch: 15px * root.s;
             width: 8px * root.s;
@@ -434,7 +453,7 @@ export component HomePage inherits Rectangle {
             border-radius: self.width / 2;
             x: (parent.width - 2 * self.pitch - self.width) / 2 + Math.mod(k, 3) * self.pitch;
             y: (parent.height - 2 * self.pitch - self.height) / 2 + Math.floor(k / 3) * self.pitch - 10px * root.s;
-            background: all-touch.has-hover ? Tokens.color-text : Tokens.color-text-muted;
+            background: all-touch.has-hover ? Tokens.color-text : Theme.text-muted;
             animate background { duration: Tokens.duration-fast; }
         }
         Text {
@@ -442,12 +461,13 @@ export component HomePage inherits Rectangle {
             text: @tr("All");
             font-weight: Tokens.font-weight-medium;
             font-size: 13px * root.s;
-            color: Tokens.color-text-muted;
+            color: Theme.text-muted;
         }
         all-touch := TouchArea {
             mouse-cursor: pointer;
             clicked => { root.open-instances(); }
         }
+        FocusRing { radius: Tokens.radius-lg * root.s; activate => { root.open-instances(); } }
     }
 
     // ---- Instance menu (anchored under the selector, grows from it) ----
@@ -459,7 +479,10 @@ export component HomePage inherits Rectangle {
         x: hero.x + version.absolute-position.x - hero.absolute-position.x;
         y: hero.y + version.absolute-position.y - hero.absolute-position.y + version.height + 8px * root.s;
         width: 300px * root.s;
-        height: self.open ? root.instances.length * 52px * root.s + 16px * root.s : 0px;
+        // Never taller than the space under the selector; longer lists scroll.
+        property <length> full-h: root.instances.length * 52px * root.s + 16px * root.s;
+        property <length> room: root.height - self.y - 16px * root.s;
+        height: self.open ? min(self.full-h, max(120px * root.s, self.room)) : 0px;
         opacity: self.open ? 1 : 0;
         visible: self.opacity > 0.01;
         radius: Tokens.radius-lg * root.s;
@@ -473,9 +496,12 @@ export component HomePage inherits Rectangle {
         Rectangle {
             clip: true;
             border-radius: parent.radius;
-            VerticalLayout {
+            Flickable {
+              content-height: menu.full-h;
+              VerticalLayout {
                 padding: 8px * root.s;
                 alignment: start;
+                height: menu.full-h;
                 for inst[i] in root.instances: Rectangle {
                     height: 52px * root.s;
                     border-radius: Tokens.radius-md;
@@ -496,8 +522,8 @@ export component HomePage inherits Rectangle {
                         }
                         VerticalLayout {
                             alignment: center;
-                            Text { text: inst.name; font-weight: Tokens.font-weight-semibold; font-size: 14px * root.s; color: Tokens.color-text; }
-                            Text { text: inst.loader + " " + inst.version; font-size: 12px * root.s; color: Tokens.color-text-secondary; }
+                            Text { text: inst.name; font-weight: Tokens.font-weight-semibold; font-size: 14px * root.s; color: Tokens.color-text; overflow: elide; }
+                            Text { text: inst.loader + " " + inst.version; font-size: 12px * root.s; color: Theme.text-secondary; overflow: elide; }
                         }
                         Rectangle { }
                         if i == root.selected: VerticalLayout {
@@ -512,7 +538,19 @@ export component HomePage inherits Rectangle {
                             root.version-menu-open = false;
                         }
                     }
+                    accessible-role: list-item;
+                    accessible-label: inst.name;
+                    accessible-item-selected: i == root.selected;
+                    accessible-action-default => { Launcher.select-instance(i); root.version-menu-open = false; }
+                    FocusRing {
+                        focusable: root.version-menu-open;
+                        activate => {
+                            Launcher.select-instance(i);
+                            root.version-menu-open = false;
+                        }
+                    }
                 }
+              }
             }
         }
     }

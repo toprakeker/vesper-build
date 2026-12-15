@@ -52,6 +52,9 @@ fn main() {
     let config = slint_build::CompilerConfiguration::new()
         .with_include_paths(vec![out])
         .with_bundled_translations(manifest.join("translations"))
-        .with_default_translation_context(slint_build::DefaultTranslationContext::None);
+        .with_default_translation_context(slint_build::DefaultTranslationContext::None)
+        // Element type names/ids for the UI test report (debug builds, or VESPER_UI_DEBUG_INFO=1).
+        .with_debug_info(std::env::var("PROFILE").as_deref() == Ok("debug") || std::env::var_os("VESPER_UI_DEBUG_INFO").is_some());
+    println!("cargo:rerun-if-env-changed=VESPER_UI_DEBUG_INFO");
     slint_build::compile_with_config("ui/app.slint", config).expect("Slint compile failed");
 }

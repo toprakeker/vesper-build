@@ -95,12 +95,12 @@ fn demo_head(hair: [u8; 3], skin: [u8; 3], eyes: [u8; 3]) -> slint::Image {
 }
 
 fn account_rows(configured: bool) -> Vec<AccountRow> {
-    let toprak = demo_head([52, 34, 24], [196, 146, 112], [40, 70, 160]);
+    let steve = demo_head([52, 34, 24], [196, 146, 112], [40, 70, 160]);
     let alt = demo_head([210, 180, 90], [230, 190, 160], [60, 120, 60]);
     let mut rows = vec![
-        AccountRow { id: ss("u1"), name: ss("Toprak"), initial: ss("T"), detail: ss("Microsoft account"), source: 0, active: true, needs_sign_in: false, head: toprak, has_head: true },
+        AccountRow { id: ss("u1"), name: ss("Steve"), initial: ss("S"), detail: ss("Microsoft account"), source: 0, active: true, needs_sign_in: false, head: steve, has_head: true },
         AccountRow { id: ss("u2"), name: ss("VesperAlt"), initial: ss("V"), detail: ss("Microsoft account"), source: 0, active: false, needs_sign_in: true, head: alt, has_head: true },
-        AccountRow { id: ss("modrinth"), name: ss("Toprak"), initial: ss("T"), detail: ss("From the Modrinth App"), source: 1, active: false, needs_sign_in: false, head: Default::default(), has_head: false },
+        AccountRow { id: ss("modrinth"), name: ss("Steve"), initial: ss("S"), detail: ss("From the Modrinth App"), source: 1, active: false, needs_sign_in: false, head: Default::default(), has_head: false },
     ];
     if !configured {
         rows.retain(|r| r.source == 1);
@@ -119,14 +119,14 @@ fn accounts_demo(a: &AppWindow, configured: bool) {
         l.set_account_has_head(true);
         l.set_account_source(ss("Microsoft account"));
         l.set_msa_client_note(ss("Vesper's own Microsoft app (built in). Device-code sign-in, no password ever reaches Vesper."));
-        a.set_account_name(ss("Toprak"));
-        a.set_account_initial(ss("T"));
+        a.set_account_name(ss("Steve"));
+        a.set_account_initial(ss("S"));
     } else {
         l.set_account_has_head(false);
         l.set_account_source(ss("From the Modrinth App"));
         l.set_msa_client_note(ss("Not configured in this build. Microsoft accounts cannot be added until Vesper's Microsoft app is approved."));
-        a.set_account_name(ss("Toprak"));
-        a.set_account_initial(ss("T"));
+        a.set_account_name(ss("Steve"));
+        a.set_account_initial(ss("S"));
     }
 }
 
@@ -136,8 +136,8 @@ fn msa_dialog(a: &AppWindow, stage: i32) {
     l.set_msa_link(ss("microsoft.com/link"));
     l.set_msa_expires(ss("14 min left"));
     l.set_msa_copied(false);
-    l.set_msa_done_name(ss("Toprak"));
-    l.set_msa_done_initial(ss("T"));
+    l.set_msa_done_name(ss("Steve"));
+    l.set_msa_done_initial(ss("S"));
     l.set_msa_stage(stage);
     l.set_msa_open(true);
 }
@@ -164,7 +164,7 @@ fn demo(app: &AppWindow) {
     app.set_login_fraction(0.77);
     app.set_launcher_version(env!("CARGO_PKG_VERSION").into());
     l.set_instances(model(vec![
-        inst("Vesper", "vesper", "Toprak's client, tuned for the network", 9, "Today", "37 h 12 min"),
+        inst("Vesper", "vesper", "Vesper's client with the essentials", 9, "Today", "37 h 12 min"),
         inst("PvP", "canyon", "Practice set: Sodium, low fire, PvP crosshair", 14, "Yesterday", "6 h 40 min"),
         inst("Builds", "meadow", "Litematica and shaders for building", 21, "3 days ago", "2 h 5 min"),
     ]));
@@ -187,13 +187,13 @@ fn demo(app: &AppWindow) {
     l.set_i_memory(4096);
     l.set_i_jvm(ss(vesper_core::instance::DEFAULT_JVM_ARGS.join(" ")));
     l.set_system_memory_mb(32768);
-    l.set_i_dir(ss(crate::breakable_path("C:\\Users\\topra\\AppData\\Roaming\\Vesper\\instances\\Vesper\\minecraft")));
-    l.set_data_dir(ss("C:\\Users\\topra\\AppData\\Roaming\\Vesper"));
-    l.set_modrinth_app(ss("C:\\Users\\topra\\AppData\\Local\\Modrinth App\\Modrinth App.exe"));
+    l.set_i_dir(ss(crate::breakable_path("C:\\Users\\Steve\\AppData\\Roaming\\Vesper\\instances\\Vesper\\minecraft")));
+    l.set_data_dir(ss("C:\\Users\\Steve\\AppData\\Roaming\\Vesper"));
+    l.set_modrinth_app(ss("C:\\Users\\Steve\\AppData\\Local\\Modrinth App\\Modrinth App.exe"));
     l.set_runtimes(model(vec![RuntimeData { name: ss("java-runtime-delta"), detail: ss("193.4 MB · …\\java-runtime-delta\\bin\\javaw.exe") }]));
     l.set_cache_size(ss("3.2 MB"));
     l.set_update_status(ss("Up to date (0.2.0)."));
-    l.set_quick_join(ss("lobby.minecraft.toprakeker.com"));
+    l.set_quick_join(ss("play.example.net"));
     app::push_settings(app, &vesper_core::settings::Settings { language: "en".into(), ..Default::default() });
     accounts_demo(app, true);
     l.set_browse_results(model(

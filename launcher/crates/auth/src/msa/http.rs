@@ -75,6 +75,11 @@ impl Default for UreqTransport {
     }
 }
 
+/// The UI test's network routing (`VESPER_TEST_NET`, see `vesper_core::http::route`).
+fn to(url: &str) -> Result<String, NetError> {
+    vesper_core::http::route(url).map(|u| u.into_owned()).ok_or_else(|| NetError("no network connection (test)".into()))
+}
+
 fn read(resp: Result<ureq::http::Response<ureq::Body>, ureq::Error>) -> Result<Reply, NetError> {
     let mut resp = resp.map_err(|e| NetError(e.to_string()))?;
     let status = resp.status().as_u16();
@@ -85,9 +90,10 @@ fn read(resp: Result<ureq::http::Response<ureq::Body>, ureq::Error>) -> Result<R
 impl Transport for UreqTransport {
     fn post_form(&self, url: &str, fields: &[(&str, &str)]) -> Result<Reply, NetError> {
         let body = form_encode(fields);
+        let url = to(url)?;
         read(
             self.agent
-                .post(url)
+                .post(url.as_str())
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .header("Accept", "application/json")
                 .send(body.as_bytes()),
@@ -96,7 +102,8 @@ impl Transport for UreqTransport {
 
     fn post_json(&self, url: &str, body: &serde_json::Value, headers: &[(&str, &str)]) -> Result<Reply, NetError> {
         let bytes = serde_json::to_vec(body).unwrap_or_default();
-        let mut req = self.agent.post(url).header("Content-Type", "application/json").header("Accept", "application/json");
+        let url = to(url)?;
+        let mut req = self.agent.post(url.as_str()).header("Content-Type", "application/json").header("Accept", "application/json");
         for (k, v) in headers {
             req = req.header(*k, *v);
         }
@@ -104,7 +111,8 @@ impl Transport for UreqTransport {
     }
 
     fn get(&self, url: &str, bearer: Option<&str>) -> Result<Reply, NetError> {
-        let mut req = self.agent.get(url).header("Accept", "application/json");
+        let url = to(url)?;
+        let mut req = self.agent.get(url.as_str()).header("Accept", "application/json");
         let auth;
         if let Some(t) = bearer {
             auth = format!("Bearer {t}");

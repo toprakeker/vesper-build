@@ -4,7 +4,7 @@
 
 import { Tokens } from "tokens.slint";
 import { Theme } from "state.slint";
-import { Icons, Icon, Glass } from "widgets.slint";
+import { Icons, Icon, Glass, FocusRing } from "widgets.slint";
 
 // Single-line text input with a placeholder and focus ring.
 export component TextField inherits Rectangle {
@@ -16,6 +16,12 @@ export component TextField inherits Rectangle {
     in property <bool> enabled: true;
     callback edited(string);
     callback accepted(string);
+    // Enter or leaving the field (for values that are saved once, like a name).
+    callback finished(string);
+    public function focus-input() {
+        input.focus();
+        input.select-all();
+    }
     height: 40px * root.s;
     border-radius: Tokens.radius-md;
     background: Tokens.color-bg-deep.transparentize(0.35);
@@ -30,14 +36,14 @@ export component TextField inherits Rectangle {
         padding-left: 12px * root.s;
         padding-right: 12px * root.s;
         spacing: 8px * root.s;
-        if root.icon != "": VerticalLayout { alignment: center; Icon { icon: root.icon; size: 16px * root.s; color: Tokens.color-text-secondary; } }
+        if root.icon != "": VerticalLayout { alignment: center; Icon { icon: root.icon; size: 16px * root.s; color: Theme.text-secondary; } }
         Rectangle {
             clip: true;
             if input.text == "": Text {
                 x: 0;
                 text: root.placeholder;
                 font-size: 13px * root.s;
-                color: Tokens.color-text-faint;
+                color: Theme.text-faint;
                 vertical-alignment: center;
                 height: parent.height;
                 overflow: elide;
@@ -49,12 +55,18 @@ export component TextField inherits Rectangle {
                 enabled: root.enabled;
                 font-size: 13px * root.s;
                 font-family: root.mono ? "monospace" : Tokens.font-family-ui;
-                color: root.enabled ? Tokens.color-text : Tokens.color-text-muted;
+                color: root.enabled ? Tokens.color-text : Theme.text-muted;
                 vertical-alignment: center;
                 selection-background-color: Theme.accent-soft;
                 single-line: true;
                 edited => { root.edited(self.text); }
-                accepted => { root.accepted(self.text); }
+                accepted => {
+                    root.accepted(self.text);
+                    root.finished(self.text);
+                }
+                changed has-focus => {
+                    if (!self.has-focus) { root.finished(self.text); }
+                }
             }
         }
     }
@@ -82,7 +94,7 @@ export component TextArea inherits Rectangle {
             x: 0; y: 0;
             text: root.placeholder;
             font-size: 13px * root.s;
-            color: Tokens.color-text-faint;
+            color: Theme.text-faint;
             wrap: word-wrap;
             width: parent.width;
         }
@@ -135,7 +147,7 @@ export component Segmented inherits Rectangle {
             text: o;
             font-size: 13px * root.s;
             font-weight: Tokens.font-weight-medium;
-            color: i == root.selected ? Tokens.color-on-accent : t.has-hover ? Tokens.color-text : Tokens.color-text-muted;
+            color: i == root.selected ? Tokens.color-on-accent : t.has-hover ? Tokens.color-text : Theme.text-muted;
             overflow: elide;
         }
         t := TouchArea {
@@ -143,6 +155,16 @@ export component Segmented inherits Rectangle {
             clicked => {
                 root.selected = i;
                 root.changed(i);
+            }
+        }
+    }
+    FocusRing {
+        radius: self.height / 2;
+        arrows: true;
+        step(d) => {
+            if (root.options.length > 0) {
+                root.selected = Math.mod(root.selected + d + root.options.length, root.options.length);
+                root.changed(root.selected);
             }
         }
     }
@@ -155,6 +177,8 @@ export component Select inherits Rectangle {
     in property <string> placeholder;
     in property <float> s: 1;
     in property <length> list-height: 240px;
+    // Spoken name ("Sort by", "Version"); the current value is the accessible value.
+    in property <string> name;
     callback changed(int);
     property <bool> open;
     height: 40px * root.s;
@@ -163,6 +187,7 @@ export component Select inherits Rectangle {
     border-width: 1px;
     border-color: root.open ? Theme.accent : Tokens.color-stroke-strong;
     accessible-role: combobox;
+    accessible-label: root.name != "" ? root.name : root.selected >= 0 && root.selected < root.options.length ? root.options[root.selected] : root.placeholder;
     accessible-value: root.selected >= 0 && root.selected < root.options.length ? root.options[root.selected] : root.placeholder;
     HorizontalLayout {
         padding-left: 12px * root.s;
@@ -176,9 +201,19 @@ export component Select inherits Rectangle {
             overflow: elide;
             horizontal-stretch: 1;
         }
-        VerticalLayout { alignment: center; Icon { icon: Icons.chevron-down; size: 16px * root.s; color: Tokens.color-text-muted; } }
+        VerticalLayout { alignment: center; Icon { icon: Icons.chevron-down; size: 16px * root.s; color: Theme.text-muted; } }
     }
     touch := TouchArea { mouse-cursor: pointer; clicked => { popup.show(); } }
+    FocusRing {
+        arrows: true;
+        activate => { popup.show(); }
+        step(d) => {
+            if (root.options.length > 0) {
+                root.selected = Math.clamp(root.selected + d, 0, root.options.length - 1);
+                root.changed(root.selected);
+            }
+        }
+    }
     popup := PopupWindow {
         x: 0;
         y: root.height + 4px;
@@ -228,8 +263,8 @@ export component Checkbox inherits Rectangle {
     in property <bool> enabled: true;
     in property <string> label;
     callback toggled(bool);
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
     border-radius: 6px;
     background: root.checked ? Theme.accent : Tokens.color-bg-deep.transparentize(0.3);
     border-width: root.checked ? 0px : 1.5px;
@@ -245,6 +280,14 @@ export component Checkbox inherits Rectangle {
         enabled: root.enabled;
         mouse-cursor: pointer;
         clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+    FocusRing {
+        radius: 6px;
+        focusable: root.enabled;
+        activate => {
             root.checked = !root.checked;
             root.toggled(root.checked);
         }
@@ -360,7 +403,7 @@ export component GhostButton inherits Rectangle {
         alignment: center;
         if root.icon != "": VerticalLayout {
             alignment: center;
-            Icon { icon: root.icon; size: 16px * root.s; color: root.danger && t.has-hover ? Tokens.color-danger : t.has-hover ? Tokens.color-text : Tokens.color-text-muted; }
+            Icon { icon: root.icon; size: 16px * root.s; color: root.danger && t.has-hover ? Tokens.color-danger : t.has-hover ? Tokens.color-text : Theme.text-muted; }
         }
         if root.label != "": Text {
             text: root.label;
@@ -371,6 +414,7 @@ export component GhostButton inherits Rectangle {
         }
     }
     t := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+    FocusRing { focusable: root.enabled; activate => { root.clicked(); } }
 }
 
 // Solid accent button for dialog actions (smaller than the Play button).
@@ -381,7 +425,8 @@ export component AccentButton inherits Rectangle {
     in property <bool> enabled: true;
     in property <bool> danger: false;
     callback clicked();
-    property <color> base: root.danger ? Tokens.color-danger : Theme.accent;
+    // White text needs 4.5:1: the danger red is darkened for the button face.
+    property <color> base: root.danger ? #C42B37 : Theme.accent;
     height: 40px * root.s;
     width: row.preferred-width;
     border-radius: Tokens.radius-md;
@@ -405,10 +450,12 @@ export component AccentButton inherits Rectangle {
             font-family: Tokens.font-family-display;
             font-weight: Tokens.font-weight-semibold;
             font-size: 14px * root.s;
-            color: root.enabled ? Tokens.color-on-accent : Tokens.color-text-secondary;
+            color: root.enabled ? Tokens.color-on-accent : Theme.text-secondary;
         }
     }
     t := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+    ring := FocusRing { focusable: root.enabled; activate => { root.clicked(); } }
+    public function focus-button() { ring.focus(); }
 }
 
 // Dimmed full-window layer with a centred glass panel. Clicking the scrim calls `dismiss`.
@@ -450,7 +497,7 @@ export component Caps inherits Text {
     font-size: 11px * root.s;
     font-weight: Tokens.font-weight-semibold;
     letter-spacing: 11px * root.s * Tokens.font-tracking-caps;
-    color: Tokens.color-text-secondary;
+    color: Theme.text-secondary;
 }
 
 // Labelled row used by the settings pages: title + help on the left, control on the right.
@@ -476,7 +523,7 @@ export component FieldRow inherits Rectangle {
                 height: 34px * root.s;
                 border-radius: Tokens.radius-md;
                 background: Tokens.color-surface-hover;
-                Icon { icon: root.icon; size: 17px * root.s; color: Tokens.color-text-muted; }
+                Icon { icon: root.icon; size: 17px * root.s; color: Theme.text-muted; }
             }
         }
         VerticalLayout {
@@ -484,7 +531,7 @@ export component FieldRow inherits Rectangle {
             spacing: 2px;
             horizontal-stretch: 1;
             Text { text: root.title; font-weight: Tokens.font-weight-semibold; font-size: 14px * root.s; color: Tokens.color-text; wrap: word-wrap; }
-            if root.help != "": Text { text: root.help; font-size: 12.5px * root.s; color: Tokens.color-text-secondary; wrap: word-wrap; }
+            if root.help != "": Text { text: root.help; font-size: 12.5px * root.s; color: Theme.text-secondary; wrap: word-wrap; }
         }
         VerticalLayout {
             alignment: center;

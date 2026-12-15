@@ -11,6 +11,45 @@ use std::time::Duration;
 
 pub const USER_AGENT: &str = concat!("toprakeker/vesper/", env!("CARGO_PKG_VERSION"));
 
+/// Network routing for the UI test (`vesper --ui-test`), read once from `VESPER_TEST_NET`:
+/// unset = normal; `offline` = every request fails at once (no retries); `http://127.0.0.1:PORT` =
+/// `https://host/path` goes to `http://127.0.0.1:PORT/host/path` (the test's mock server).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TestNet {
+    Live,
+    Offline,
+    Mock(String),
+}
+
+pub fn test_net() -> &'static TestNet {
+    static NET: std::sync::OnceLock<TestNet> = std::sync::OnceLock::new();
+    NET.get_or_init(|| match std::env::var("VESPER_TEST_NET").ok().as_deref() {
+        Some("offline") => TestNet::Offline,
+        Some(base) if base.starts_with("http://127.0.0.1:") => TestNet::Mock(base.trim_end_matches('/').to_owned()),
+        _ => TestNet::Live,
+    })
+}
+
+/// The URL to really call, or `None` when the test network is offline.
+pub fn route(url: &str) -> Option<std::borrow::Cow<'_, str>> {
+    match test_net() {
+        TestNet::Live => Some(std::borrow::Cow::Borrowed(url)),
+        TestNet::Offline => None,
+        TestNet::Mock(base) => {
+            let rest = url.strip_prefix("https://").or_else(|| url.strip_prefix("http://")).unwrap_or(url);
+            if url.starts_with(base.as_str()) {
+                Some(std::borrow::Cow::Borrowed(url))
+            } else {
+                Some(std::borrow::Cow::Owned(format!("{base}/{rest}")))
+            }
+        }
+    }
+}
+
+fn offline(url: &str) -> Error {
+    Error::Http { url: url.to_owned(), message: "no network connection (test)".into(), status: None }
+}
+
 /// Full transport: GET (from [`HttpGet`]), JSON POST and streaming downloads.
 pub trait Http: HttpGet + Send + Sync {
     fn post_json(&self, url: &str, body: &serde_json::Value) -> Result<Vec<u8>>;
@@ -53,6 +92,9 @@ fn retryable(e: &ureq::Error) -> bool {
 
 impl UreqHttp {
     fn with_retry<T>(&self, url: &str, mut f: impl FnMut() -> std::result::Result<T, ureq::Error>) -> Result<T> {
+        if route(url).is_none() {
+            return Err(offline(url));
+        }
         let mut attempt = 0;
         loop {
             match f() {
@@ -79,10 +121,11 @@ impl UreqHttp {
             .map(|(k, v)| format!("{}={}", form_enc(k), form_enc(v)))
             .collect::<Vec<_>>()
             .join("&");
+        let to = route(url).unwrap_or_default();
         self.with_retry(url, || {
             let mut resp = self
                 .agent
-                .post(url)
+                .post(to.as_ref())
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .send(body.as_bytes())?;
             resp.body_mut().with_config().limit(8 * 1024 * 1024).read_to_vec()
@@ -104,8 +147,9 @@ fn form_enc(s: &str) -> String {
 
 impl HttpGet for UreqHttp {
     fn get(&self, url: &str) -> Result<Vec<u8>> {
+        let to = route(url).unwrap_or_default();
         self.with_retry(url, || {
-            let mut resp = self.agent.get(url).call()?;
+            let mut resp = self.agent.get(to.as_ref()).call()?;
             resp.body_mut().with_config().limit(256 * 1024 * 1024).read_to_vec()
         })
     }
@@ -114,10 +158,11 @@ impl HttpGet for UreqHttp {
 impl Http for UreqHttp {
     fn post_json(&self, url: &str, body: &serde_json::Value) -> Result<Vec<u8>> {
         let bytes = serde_json::to_vec(body).unwrap_or_default();
+        let to = route(url).unwrap_or_default();
         self.with_retry(url, || {
             let mut resp = self
                 .agent
-                .post(url)
+                .post(to.as_ref())
                 .header("Content-Type", "application/json")
                 .send(&bytes[..])?;
             resp.body_mut().with_config().limit(64 * 1024 * 1024).read_to_vec()
@@ -125,7 +170,8 @@ impl Http for UreqHttp {
     }
 
     fn download_to(&self, url: &str, out: &mut dyn Write, on_bytes: &dyn Fn(u64)) -> Result<u64> {
-        let resp = self.with_retry(url, || self.agent.get(url).call())?;
+        let to = route(url).unwrap_or_default();
+        let resp = self.with_retry(url, || self.agent.get(to.as_ref()).call())?;
         let mut reader = resp.into_body().into_reader();
         let mut buf = vec![0u8; 64 * 1024];
         let mut total = 0u64;
@@ -174,6 +220,12 @@ mod tests {
     #[test]
     fn form_encoding() {
         assert_eq!(form_enc("a b&c=d/é"), "a+b%26c%3Dd%2F%C3%A9");
+    }
+
+    #[test]
+    fn live_routing_keeps_urls() {
+        // VESPER_TEST_NET is not set in unit tests.
+        assert_eq!(route("https://api.modrinth.com/v2/search").as_deref(), Some("https://api.modrinth.com/v2/search"));
     }
 
     #[test]

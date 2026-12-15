@@ -12,6 +12,11 @@ export global Theme {
     out property <color> accent-glow: root.accent.transparentize(0.45);
     // 0 = no animations, 1 = normal.
     in-out property <float> motion: 1;
+    // Text colours that pass WCAG AA (4.5:1) on every launcher surface, including glass over the
+    // lighter art. Lighter than the shared design tokens, which the in-game client keeps.
+    out property <color> text-muted: #B4BAC4;
+    out property <color> text-secondary: #A3A9B4;
+    out property <color> text-faint: #959CA8;
 }
 
 export global Launcher {
@@ -110,6 +115,10 @@ export global Launcher {
     in property <image> account-head;
     in property <bool> account-has-head;
     in property <string> account-source;
+    // An account is chosen for Play (false for a fresh user who has not signed in yet).
+    in property <bool> has-account: true;
+    // The Modrinth App is on this computer: its account can be used as well.
+    in property <bool> modrinth-installed: true;
     // This build (or settings.json) has a Microsoft app id.
     in property <bool> msa-configured;
     in property <string> msa-client-note;
@@ -186,6 +195,8 @@ export global Launcher {
     in-out property <string> i-jvm;
     in-out property <string> i-game-args;
     in-out property <string> i-java;
+    // The instance's Java path points at no file.
+    in property <bool> i-java-missing;
     in-out property <string> i-width;
     in-out property <string> i-height;
     in-out property <bool> i-fullscreen;
@@ -259,6 +270,8 @@ export global Launcher {
     callback account-remove(string);
     callback account-sign-in-again(string);
     callback use-modrinth-account();
+    // Opens the release notes (launcher releases page) in the browser.
+    callback open-changelog();
     // 0 = into a new instance, 1 = settings only into the selected instance.
     callback open-import(int);
     callback import-select-launcher(int);

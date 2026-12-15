@@ -40,6 +40,66 @@ export component SolidIcon inherits Path {
     stroke-width: 0px;
 }
 
+// Keyboard focus for a custom control: Tab reaches it, Enter/Space activates it, and a ring shows
+// while it has focus from the keyboard (not after a mouse click). Put it last inside the control.
+export component FocusRing inherits FocusScope {
+    in property <length> radius: Tokens.radius-md;
+    in property <bool> focusable: true;
+    in property <length> inset: 3px;
+    // Arrow keys step a value (segmented choices, selects, sliders): -1 / +1.
+    in property <bool> arrows: false;
+    callback activate();
+    callback step(int);
+    property <bool> keyboard: false;
+    enabled: root.focusable;
+    focus-on-click: false;
+    focus-gained(reason) => { root.keyboard = reason == FocusReason.tab-navigation || reason == FocusReason.programmatic; }
+    focus-lost => { root.keyboard = false; }
+    key-pressed(e) => {
+        if (e.text == Key.Return || e.text == " ") {
+            root.activate();
+            return accept;
+        }
+        if (root.arrows && (e.text == Key.LeftArrow || e.text == Key.UpArrow)) {
+            root.step(-1);
+            return accept;
+        }
+        if (root.arrows && (e.text == Key.RightArrow || e.text == Key.DownArrow)) {
+            root.step(1);
+            return accept;
+        }
+        reject
+    }
+    Rectangle {
+        x: -root.inset;
+        y: -root.inset;
+        width: parent.width + 2 * root.inset;
+        height: parent.height + 2 * root.inset;
+        border-radius: root.radius + root.inset;
+        border-width: 2px;
+        // White, so it never reads as the accent-coloured "selected" outline.
+        border-color: root.has-focus && root.keyboard ? Tokens.color-text : transparent;
+    }
+}
+
+// Thin position indicator for a Flickable (place it over the Flickable, same geometry). Shows only
+// when the content is taller than the view, so a cut-off last row reads as "scroll for more".
+export component ScrollHint inherits Rectangle {
+    in property <length> viewport-y;
+    in property <length> content-height;
+    in property <length> view-height;
+    property <bool> scrolls: root.content-height > root.view-height + 2px;
+    visible: root.scrolls;
+    Rectangle {
+        x: parent.width - 5px;
+        width: 4px;
+        height: max(28px, root.view-height * root.view-height / max(1px, root.content-height));
+        y: Math.clamp(-root.viewport-y / max(1px, root.content-height - root.view-height), 0, 1) * (parent.height - self.height);
+        border-radius: 2px;
+        background: #ffffff38;
+    }
+}
+
 // Translucent panel. Slint has no backdrop blur, so the "frost" is a pre-blurred copy of the page art
 // drawn inside the clip at the same window position as the art behind it.
 export component Glass inherits Rectangle {
@@ -97,8 +157,10 @@ export component PrimaryButton inherits Rectangle {
 
     property <bool> hovered: (touch.has-hover || root.force-hover) && root.enabled && !root.busy;
     property <bool> pressed: (touch.pressed || root.force-press) && root.enabled && !root.busy;
+    // Grows for longer labels ("Oynamak için giriş yap") instead of letting them spill out.
+    property <length> face-w: max(root.face-width, prow.preferred-width + root.face-height * 0.7);
 
-    width: root.face-width + 12px;
+    width: root.face-w + 12px;
     height: root.face-height + 8px;
     accessible-role: button;
     accessible-label: root.label;
@@ -106,7 +168,7 @@ export component PrimaryButton inherits Rectangle {
     accessible-action-default => { root.clicked(); }
 
     face := Rectangle {
-        width: root.face-width + (root.pressed ? -6px : root.hovered ? 6px : 0px);
+        width: root.face-w + (root.pressed ? -6px : root.hovered ? 6px : 0px);
         height: root.face-height + (root.pressed ? -3px : root.hovered ? 3px : 0px);
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
@@ -139,7 +201,7 @@ export component PrimaryButton inherits Rectangle {
             }
         }
 
-        HorizontalLayout {
+        prow := HorizontalLayout {
             alignment: center;
             spacing: 10px;
             if !root.busy: VerticalLayout {
@@ -147,7 +209,7 @@ export component PrimaryButton inherits Rectangle {
                 SolidIcon {
                     icon: root.icon;
                     size: root.font-size;
-                    color: root.enabled ? Tokens.color-on-accent : Tokens.color-text-secondary;
+                    color: root.enabled ? Tokens.color-on-accent : Theme.text-secondary;
                 }
             }
             Text {
@@ -156,7 +218,7 @@ export component PrimaryButton inherits Rectangle {
                 font-family: Tokens.font-family-display;
                 font-weight: Tokens.font-weight-semibold;
                 font-size: root.font-size;
-                color: root.enabled ? Tokens.color-on-accent : Tokens.color-text-secondary;
+                color: root.enabled ? Tokens.color-on-accent : Theme.text-secondary;
             }
         }
     }
@@ -166,6 +228,7 @@ export component PrimaryButton inherits Rectangle {
         mouse-cursor: root.enabled ? pointer : default;
         clicked => { root.clicked(); }
     }
+    FocusRing { x: 6px; y: 4px; width: root.face-w; height: root.face-height; focusable: root.enabled && !root.busy; activate => { root.clicked(); } }
 }
 
 // Quiet button on glass: secondary actions.
@@ -200,7 +263,7 @@ export component SecondaryButton inherits Rectangle {
             Icon {
                 icon: root.icon;
                 size: root.font-size * 1.3;
-                color: root.hovered ? Tokens.color-text : Tokens.color-text-muted;
+                color: root.hovered ? Tokens.color-text : Theme.text-muted;
                 animate color { duration: Tokens.duration-fast; }
             }
         }
@@ -216,6 +279,8 @@ export component SecondaryButton inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
+    ring := FocusRing { activate => { root.clicked(); } }
+    public function focus-button() { ring.focus(); }
 }
 
 // Bare icon button for the top bar.
@@ -237,12 +302,13 @@ export component IconButton inherits Rectangle {
     animate background { duration: Tokens.duration-fast; easing: Tokens.easing-standard; }
     accessible-role: button;
     accessible-label: root.label;
+    accessible-item-selected: root.active;
     accessible-action-default => { root.clicked(); }
 
     Icon {
         icon: root.icon;
         size: root.size * 0.52;
-        color: root.hovered || root.active ? Tokens.color-text : Tokens.color-text-muted;
+        color: root.hovered || root.active ? Tokens.color-text : Theme.text-muted;
         animate color { duration: Tokens.duration-fast; }
     }
     if root.badge: Rectangle {
@@ -259,18 +325,20 @@ export component IconButton inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
+    FocusRing { activate => { root.clicked(); } }
 }
 
 // Pill label. `strong` = OneClient-style light pill with accent text (loader badge on art).
 export component Chip inherits Rectangle {
     in property <string> text;
     in property <bool> strong: false;
-    in property <brush> tint: Tokens.color-text-muted;
+    in property <brush> tint: Theme.text-muted;
     in property <length> font-size: 12px;
     height: root.font-size * 2;
     width: chip-row.preferred-width;
     border-radius: self.height / 2;
-    background: root.strong ? Tokens.color-text.transparentize(0.08) : Tokens.color-glass-fill-hover;
+    // Opaque when strong: accent text on it keeps 4.5:1 for every accent colour, over any art.
+    background: root.strong ? Tokens.color-text : Tokens.color-glass-fill-hover;
     border-width: root.strong ? 0px : 1px;
     border-color: Tokens.color-glass-rim;
     chip-row := HorizontalLayout {
@@ -281,7 +349,7 @@ export component Chip inherits Rectangle {
             vertical-alignment: center;
             font-weight: root.strong ? Tokens.font-weight-semibold : Tokens.font-weight-medium;
             font-size: root.font-size;
-            color: root.strong ? Theme.accent : root.tint;
+            color: root.strong ? Theme.accent.darker(0.12) : root.tint;
         }
     }
 }
@@ -317,6 +385,13 @@ export component Toggle inherits Rectangle {
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+    FocusRing {
+        radius: 12px;
+        activate => {
             root.checked = !root.checked;
             root.toggled(root.checked);
         }
@@ -396,20 +471,25 @@ export component NavLink inherits Rectangle {
         font-family: Tokens.font-family-display;
         font-weight: Tokens.font-weight-medium;
         font-size: root.font-size;
-        color: root.active || root.hovered ? Tokens.color-text : Tokens.color-text-muted;
+        color: root.active || root.hovered ? Tokens.color-text : Theme.text-muted;
         animate color { duration: Tokens.duration-fast; easing: Tokens.easing-standard; }
     }
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
+    FocusRing { x: 8px; y: (parent.height - 34px) / 2; width: parent.width - 16px; height: 34px; activate => { root.clicked(); } }
 }
 
 // Inline link in the link colour.
 export component Link inherits Text {
     callback clicked();
-    font-weight: Tokens.font-weight-medium;
-    color: touch.has-hover ? Tokens.color-text : Tokens.color-text-muted;
+    // 24 px tall at least, so the click target meets WCAG 2.5.8.
+    min-height: 24px;
+    vertical-alignment: center;
+    font-weight: Tokens.font-weight-semibold;
+    // Full-strength text: links often sit on the artwork, where the muted grey fell below 4.5:1.
+    color: touch.has-hover ? Theme.accent-hover.brighter(0.4) : Tokens.color-text;
     animate color { duration: Tokens.duration-fast; }
     accessible-role: button;
     accessible-action-default => { root.clicked(); }
@@ -417,6 +497,7 @@ export component Link inherits Text {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
+    FocusRing { radius: 4px; activate => { root.clicked(); } }
 }
 
 // Section heading used on every page: big geometric title + one muted line.
@@ -433,11 +514,12 @@ export component PageHeader inherits VerticalLayout {
         font-size: 36px * root.s;
         letter-spacing: 36px * root.s * Tokens.font-tracking-display;
         color: Tokens.color-text;
+        overflow: elide;
     }
     Text {
         text: root.subtitle;
         font-size: 15px * root.s;
-        color: Tokens.color-text-muted;
+        color: Theme.text-muted;
         wrap: word-wrap;
     }
 }
@@ -463,7 +545,7 @@ export component SettingCard inherits Rectangle {
                 height: 36px * root.s;
                 border-radius: Tokens.radius-md;
                 background: Tokens.color-surface-hover;
-                Icon { icon: root.icon; size: 18px * root.s; color: Tokens.color-text-muted; }
+                Icon { icon: root.icon; size: 18px * root.s; color: Theme.text-muted; }
             }
         }
         VerticalLayout {
@@ -479,7 +561,7 @@ export component SettingCard inherits Rectangle {
             if root.description != "": Text {
                 text: root.description;
                 font-size: 13px * root.s;
-                color: Tokens.color-text-secondary;
+                color: Theme.text-secondary;
                 wrap: word-wrap;
             }
         }

@@ -61,6 +61,10 @@ pub struct AccountsView {
     pub msa_configured: bool,
     pub client_note: String,
     pub store_name: String,
+    /// An account is chosen (it may still need attention).
+    pub has_account: bool,
+    /// The Modrinth App is on this computer (its account can be used).
+    pub modrinth_app: bool,
 }
 
 /// Share of a Minecraft token's ~24 h life that is left, for the account page bar.
@@ -201,6 +205,12 @@ pub fn read_accounts(engine: &Engine) -> AccountsView {
     let has_msa = reg.accounts.iter().any(|e| e.source == Source::Microsoft);
     // Only open (probe) the store when there are Microsoft accounts; otherwise name the OS store.
     let store_name = if has_msa { engine::secret_store(root).name().to_string() } else { vesper_auth::store::KeyringStore::new(vesper_auth::store::SERVICE).name().to_string() };
+    // The 0600 fallback file (Linux without a keyring) in words.
+    let store_name = if store_name.starts_with("file") {
+        t("A private file only your user can read (no system keyring found)", "Yalnızca senin kullanıcının okuyabildiği özel bir dosya (sistem anahtarlığı bulunamadı)").to_string()
+    } else {
+        store_name
+    };
 
     let wants_modrinth = reg.find(MODRINTH_ID).is_some();
     let (modrinth, ident) = if wants_modrinth { modrinth_view(engine.settings.auto_refresh_login) } else { (unavailable(String::new(), String::new()), None) };
@@ -230,9 +240,11 @@ pub fn read_accounts(engine: &Engine) -> AccountsView {
     let active = match active_id.as_deref().and_then(|id| reg.find(id)) {
         Some(e) if e.source == Source::Microsoft => microsoft_view(engine, e, configured),
         Some(_) => modrinth,
-        None => unavailable(t("No account yet. Add your Microsoft account on the Accounts page.", "Henüz hesap yok. Hesaplar sayfasından Microsoft hesabını ekle.").into(), String::new()),
+        None => unavailable(t("Sign in with your Microsoft account to play.", "Oynamak için Microsoft hesabınla giriş yap.").into(), String::new()),
     };
-    AccountsView { active, rows, msa_configured: configured, client_note, store_name }
+    let has_account = active_id.as_deref().and_then(|id| reg.find(id)).is_some();
+    let modrinth_app = vesper_auth::accounts::modrinth_app_present();
+    AccountsView { active, rows, msa_configured: configured, client_note, store_name, has_account, modrinth_app }
 }
 
 fn row_model(rows: &[RowView]) -> Vec<AccountRow> {
@@ -280,6 +292,8 @@ pub fn apply_accounts(app: &AppWindow, view: AccountsView) {
     l.set_msa_configured(view.msa_configured);
     l.set_msa_client_note(ss(view.client_note));
     l.set_msa_store(ss(view.store_name));
+    l.set_has_account(view.has_account);
+    l.set_modrinth_installed(view.modrinth_app || view.rows.iter().any(|r| r.source == Source::Modrinth));
     push_heads(app, &view.rows);
     // Heads not loaded yet: fetch them (disk cache first, then Mojang's texture server).
     let missing: Vec<(String, Option<String>)> =
@@ -408,11 +422,31 @@ fn is_current(seq: u64) -> bool {
 fn show_error(app: &AppWindow, e: &MsaError) {
     let m = e.user_message(i18n::is_turkish());
     let l = app.global::<Launcher>();
+    // "Use the account from the Modrinth App" only helps people who have it.
+    let body = if vesper_auth::accounts::modrinth_app_present() {
+        m.body
+    } else {
+        without_modrinth_hint(&m.body)
+    };
     l.set_msa_error_title(ss(m.title));
-    l.set_msa_error_body(ss(m.body));
+    l.set_msa_error_body(ss(body));
     l.set_msa_error_soft(matches!(e, MsaError::AppNotApproved | MsaError::RateLimited));
     l.set_msa_stage(5);
     l.set_msa_open(true);
+}
+
+/// Drops the "use the Modrinth App account" sentence from a sign-in message for people without it.
+fn without_modrinth_hint(body: &str) -> String {
+    let mut out: Vec<&str> = Vec::new();
+    for s in body.split_inclusive(". ") {
+        let l = s.to_lowercase();
+        if l.contains("modrinth app") {
+            continue;
+        }
+        out.push(s);
+    }
+    let joined = out.concat().trim().to_string();
+    if joined.is_empty() { body.to_string() } else if joined.ends_with('.') { joined } else { format!("{joined}.") }
 }
 
 /// "https://www.microsoft.com/link" -> "microsoft.com/link" for the button.
@@ -617,14 +651,31 @@ mod tests {
     }
 
     #[test]
-    fn rows_for_a_fresh_install_show_the_modrinth_account() {
+    fn rows_for_a_fresh_install() {
         let dir = tempfile::tempdir().unwrap();
         let mut s = vesper_core::settings::Settings::default();
         s.language = "en".into();
         let e = Engine::new(vesper_core::paths::VesperDirs::at(dir.path()), s);
         let v = read_accounts(&e);
-        assert_eq!(v.rows.len(), 1);
-        assert_eq!(v.rows[0].id, MODRINTH_ID);
-        assert!(v.rows[0].active);
+        if vesper_auth::accounts::modrinth_app_present() {
+            // The Modrinth App is on this machine: its account, as before.
+            assert_eq!(v.rows.len(), 1);
+            assert_eq!(v.rows[0].id, MODRINTH_ID);
+            assert!(v.rows[0].active);
+            assert!(v.has_account);
+        } else {
+            // A fresh public user: no phantom account, Play asks to sign in.
+            assert!(v.rows.is_empty());
+            assert!(!v.has_account);
+            assert!(!v.active.can_play);
+        }
+    }
+
+    #[test]
+    fn modrinth_hint_is_dropped_for_people_without_it() {
+        let b = "Your sign-in worked, but Mojang has not approved Vesper yet. Trying again will not help before then. Until then, use the account from the Modrinth App.";
+        let out = without_modrinth_hint(b);
+        assert!(!out.contains("Modrinth"));
+        assert!(out.ends_with("before then."));
     }
 }

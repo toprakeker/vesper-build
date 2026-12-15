@@ -78,6 +78,14 @@ impl Default for Registry {
     }
 }
 
+/// Is the Modrinth App (its data or its program) on this computer? Unit tests keep the old default.
+pub fn modrinth_app_present() -> bool {
+    if cfg!(test) {
+        return true;
+    }
+    crate::ModrinthAppSource::discover().is_ok() || crate::refresh::ModrinthApp::discover().is_some()
+}
+
 pub fn normalise_uuid(u: &str) -> String {
     u.replace('-', "").to_ascii_lowercase()
 }
@@ -87,8 +95,21 @@ impl Registry {
         root.join(FILE)
     }
 
+    /// The saved list. Without a saved list: the Modrinth App account when the Modrinth App is on this
+    /// computer (what Vesper always did), otherwise no account at all (a fresh user).
     pub fn load(root: &Path) -> Registry {
-        std::fs::read(Self::path(root)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+        Self::load_with(root, modrinth_app_present())
+    }
+
+    pub fn load_with(root: &Path, modrinth_app: bool) -> Registry {
+        match std::fs::read(Self::path(root)) {
+            Ok(b) => serde_json::from_slice(&b).unwrap_or_else(|_| Self::fresh(modrinth_app)),
+            Err(_) => Self::fresh(modrinth_app),
+        }
+    }
+
+    fn fresh(modrinth_app: bool) -> Registry {
+        if modrinth_app { Registry::default() } else { Registry { active: None, accounts: Vec::new() } }
     }
 
     /// Atomic: temp file + rename.
@@ -300,6 +321,16 @@ mod tests {
         let r = Registry::load(dir.path());
         assert_eq!(r.active.as_deref(), Some(MODRINTH_ID));
         assert_eq!(r.active_entry().unwrap().source, Source::Modrinth);
+    }
+
+    #[test]
+    fn fresh_user_without_the_modrinth_app_has_no_account() {
+        let dir = tempfile::tempdir().unwrap();
+        let r = Registry::load_with(dir.path(), false);
+        assert!(r.active.is_none());
+        assert!(r.accounts.is_empty());
+        assert!(r.active_entry().is_none());
+        assert_eq!(Registry::load_with(dir.path(), true).active.as_deref(), Some(MODRINTH_ID));
     }
 
     #[test]

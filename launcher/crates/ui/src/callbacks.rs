@@ -27,7 +27,13 @@ macro_rules! on {
 
 pub fn setup(app: &AppWindow) -> Result<(), Box<dyn std::error::Error>> {
     let base = VesperDirs::discover()?;
-    let settings = Settings::load(&base);
+    let first_start = !base.settings_file().exists();
+    let mut settings = Settings::load(&base);
+    if first_start {
+        // A new user: the system language, not the Turkish default existing installs keep.
+        settings.language = system::system_language().into();
+        let _ = settings.save(&base);
+    }
     let dirs = settings.apply_dirs(base);
     let engine = Engine::new(dirs.clone(), settings.clone());
     let _ = engine.ensure_default_instance();
@@ -173,7 +179,15 @@ pub fn setup(app: &AppWindow) -> Result<(), Box<dyn std::error::Error>> {
     on!(app, shared, on_settings_changed, |a, s| { settings_changed(a, s); });
     on!(app, shared, on_instance_settings_changed, |a, s| { instance_settings_changed(a, s); });
     on!(app, shared, on_settings_search, |a, _s, q: slint::SharedString| {
-        a.global::<Launcher>().set_settings_matches(app::bools(app::settings_matches(&q)));
+        let m = app::settings_matches(&q);
+        // Keep the open section in view only while it matches; otherwise show the first match.
+        let cur = a.get_settings_section().max(0) as usize;
+        if !m.get(cur).copied().unwrap_or(false)
+            && let Some(first) = m.iter().position(|x| *x)
+        {
+            a.set_settings_section(first as i32);
+        }
+        a.global::<Launcher>().set_settings_matches(app::bools(m));
     });
     on!(app, shared, on_change_version, |a, s| { change_version(a, s); });
     on!(app, shared, on_java_download, |a, s| { java_download(a, s); });
@@ -204,6 +218,11 @@ pub fn setup(app: &AppWindow) -> Result<(), Box<dyn std::error::Error>> {
     on!(app, shared, on_account_remove, |a, s, id: slint::SharedString| { crate::account::ask_remove(a, s, &id); });
     on!(app, shared, on_account_sign_in_again, |a, s, _id: slint::SharedString| { crate::account::start_sign_in(a, s); });
     on!(app, shared, on_use_modrinth_account, |a, s| { crate::account::use_modrinth(a, s); });
+    on!(app, shared, on_open_changelog, |a, _s| {
+        if let Err(e) = system::open_url(RELEASES_PAGE) {
+            toast(a, 1, t("Could not open the browser", "Tarayıcı açılamadı"), &e.to_string());
+        }
+    });
 
     // ---- Import from another launcher ----
     on!(app, shared, on_open_import, |a, s, mode: i32| { crate::import::open(a, s, mode); });
@@ -316,10 +335,21 @@ pub(crate) fn after_instances_changed(app: &AppWindow, shared: &Shared, select_i
 fn dialog_accept(app: &AppWindow, shared: &Shared) {
     let action = shared.borrow().dialog.clone();
     let input = app.global::<Launcher>().get_dialog_input().trim().to_string();
+    // A name made of spaces: keep the dialog open (the button is already off for an empty field).
+    if input.is_empty() && matches!(action, Some(DialogAction::Create | DialogAction::Rename | DialogAction::Duplicate)) {
+        return;
+    }
     close_dialog(app, shared);
     let Some(action) = action else { return };
     let store = shared.borrow().engine.store();
     let current = shared.borrow().current().cloned();
+    let fail_title = match &action {
+        DialogAction::Create => t("Could not create the instance", "Profil oluşturulamadı"),
+        DialogAction::Rename => t("Could not rename the instance", "Profil yeniden adlandırılamadı"),
+        DialogAction::Duplicate => t("Could not duplicate the instance", "Profil çoğaltılamadı"),
+        DialogAction::Delete => t("Could not delete the instance", "Profil silinemedi"),
+        _ => t("That did not work", "Bu işlem yapılamadı"),
+    };
     let res: Result<Option<String>, String> = match action {
         DialogAction::Create => {
             let cfg = shared.borrow().engine.new_config(&input);
@@ -363,7 +393,7 @@ fn dialog_accept(app: &AppWindow, shared: &Shared) {
             let _ = shared.borrow().engine.ensure_default_instance();
             after_instances_changed(app, shared, id);
         }
-        Err(e) => toast(app, 1, t("That did not work", "Bu işlem yapılamadı"), &e),
+        Err(e) => toast(app, 1, fail_title, &e),
     }
 }
 
@@ -434,6 +464,7 @@ fn instance_settings_changed(app: &AppWindow, shared: &Shared) {
     cfg.jvm_args = split_args(&l.get_i_jvm());
     cfg.game_args = split_args(&l.get_i_game_args());
     let java = l.get_i_java().trim().to_string();
+    l.set_i_java_missing(!java.is_empty() && !std::path::Path::new(&java).is_file());
     cfg.java_path = (!java.is_empty()).then_some(java);
     cfg.width = l.get_i_width().trim().parse().ok();
     cfg.height = l.get_i_height().trim().parse().ok();
@@ -635,14 +666,23 @@ fn java_download(app: &AppWindow, shared: &Shared) {
     );
 }
 
+/// Public releases (GitHub API base of the repository that publishes launcher builds).
+const RELEASES_API: &str = "https://api.github.com/repos/toprakeker/vesper-build";
+/// Where users read the changelog and download releases.
+pub const RELEASES_PAGE: &str = "https://github.com/toprakeker/vesper-build/releases";
+
 fn check_launcher_update(app: &AppWindow, shared: &Shared, quiet: bool) {
     let http = shared.borrow().engine.http.clone();
     let beta = shared.borrow().engine.settings.update_channel == "beta";
+    if !quiet {
+        app.global::<Launcher>().set_update_status(ss(t("Checking for updates…", "Güncellemeler denetleniyor…")));
+    }
     app::spawn(
         &app.as_weak(),
         move || {
             use vesper_core::meta::HttpGet;
-            let url = if beta { "https://api.github.com/repos/toprakeker/vesper/releases" } else { "https://api.github.com/repos/toprakeker/vesper/releases/latest" };
+            let url = if beta { format!("{RELEASES_API}/releases") } else { format!("{RELEASES_API}/releases/latest") };
+            let url = url.as_str();
             match http.get(url) {
                 Ok(b) => {
                     let v: serde_json::Value = serde_json::from_slice(&b).unwrap_or_default();
@@ -658,14 +698,17 @@ fn check_launcher_update(app: &AppWindow, shared: &Shared, quiet: bool) {
             let status = match r {
                 Ok(tag) if !tag.is_empty() && vesper_mods::fabric::compare(&tag, current) == Some(std::cmp::Ordering::Greater) => {
                     if !quiet {
-                        toast(app, 2, &tf!("Vesper {} is available", "Vesper {} çıktı", tag), t("NEXUS installs launcher updates for you.", "Launcher güncellemelerini NEXUS senin için kurar."));
+                        toast(app, 2, &tf!("Vesper {} is available", "Vesper {} çıktı", tag), t("Get it from the releases page (Settings → Updates → Changelog).", "Sürümler sayfasından indir (Ayarlar → Güncellemeler → Değişiklikler)."));
                     }
                     tf!("Vesper {} is available (you have {}).", "Vesper {} çıktı (sende {} var).", tag, current)
                 }
                 Ok(_) => tf!("Up to date ({}).", "Güncel ({}).", current),
-                Err(e) if e.is_not_found() => t("Vesper's releases are private; NEXUS installs updates for you.", "Vesper sürümleri gizli; güncellemeleri NEXUS kurar.").into(),
-                Err(_) => t("Could not reach GitHub.", "GitHub'a ulaşılamadı.").into(),
+                Err(e) if e.is_not_found() => tf!("No launcher release is published yet (you have {}).", "Henüz yayınlanmış launcher sürümü yok (sende {} var).", current),
+                Err(_) => t("Could not check for updates: no connection to GitHub.", "Güncellemeler denetlenemedi: GitHub'a bağlanılamadı.").into(),
             };
+            if !quiet && !status.contains(" is available") && !status.contains(" çıktı") {
+                toast(app, 2, t("Launcher updates", "Launcher güncellemeleri"), &status);
+            }
             app.global::<Launcher>().set_update_status(ss(status));
         },
     );
