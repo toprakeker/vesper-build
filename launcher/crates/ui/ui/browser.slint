@@ -185,32 +185,42 @@ export component BrowserModal inherits Modal {
                 if root.has-selection: VerticalLayout {
                     padding: 18px * root.s;
                     spacing: 12px * root.s;
-                    alignment: start;
-                    HorizontalLayout {
-                        spacing: 12px * root.s;
-                        IconTile { size: 56px * root.s; icon: root.sel.icon; has-icon: root.sel.has-icon; title: root.sel.title; }
-                        VerticalLayout {
-                            alignment: center;
-                            Text { text: root.sel.title; font-family: Tokens.font-family-display; font-weight: Tokens.font-weight-semibold; font-size: 18px * root.s; color: Tokens.color-text; wrap: word-wrap; }
-                            Text { text: @tr("by {}", root.sel.author); font-size: 12px * root.s; color: Theme.text-secondary; overflow: elide; }
+                    // The details scroll on short windows; Install stays at the bottom of the pane.
+                    dflick := Flickable {
+                        vertical-stretch: 1;
+                        content-height: dinfo.preferred-height;
+                        dinfo := VerticalLayout {
+                            width: dflick.width;
+                            height: self.preferred-height;
+                            y: 0;
+                            spacing: 12px * root.s;
+                            alignment: start;
+                            HorizontalLayout {
+                                spacing: 12px * root.s;
+                                IconTile { size: 56px * root.s; icon: root.sel.icon; has-icon: root.sel.has-icon; title: root.sel.title; }
+                                VerticalLayout {
+                                    alignment: center;
+                                    Text { text: root.sel.title; font-family: Tokens.font-family-display; font-weight: Tokens.font-weight-semibold; font-size: 18px * root.s; color: Tokens.color-text; wrap: word-wrap; }
+                                    Text { text: @tr("by {}", root.sel.author); font-size: 12px * root.s; color: Theme.text-secondary; overflow: elide; }
+                                }
+                            }
+                            Text { text: root.sel.description; font-size: 13px * root.s; color: Theme.text-muted; wrap: word-wrap; }
+                            Caps { s: root.s; text: @tr("VERSION"); }
+                            if Launcher.versions-loading: Skeleton { height: 40px * root.s; border-radius: Tokens.radius-md; }
+                            if !Launcher.versions-loading && Launcher.versions.length > 0: Select {
+                                s: root.s;
+                                name: @tr("Version");
+                                options: Launcher.version-labels;
+                                selected <=> Launcher.version-choice;
+                            }
+                            if !Launcher.versions-loading && Launcher.versions.length == 0: Text {
+                                text: @tr("No version for this instance's Minecraft version.");
+                                wrap: word-wrap;
+                                font-size: 13px * root.s;
+                                color: Tokens.color-warning;
+                            }
                         }
                     }
-                    Text { text: root.sel.description; font-size: 13px * root.s; color: Theme.text-muted; wrap: word-wrap; }
-                    Caps { s: root.s; text: @tr("VERSION"); }
-                    if Launcher.versions-loading: Skeleton { height: 40px * root.s; border-radius: Tokens.radius-md; }
-                    if !Launcher.versions-loading && Launcher.versions.length > 0: Select {
-                        s: root.s;
-                        name: @tr("Version");
-                        options: Launcher.version-labels;
-                        selected <=> Launcher.version-choice;
-                    }
-                    if !Launcher.versions-loading && Launcher.versions.length == 0: Text {
-                        text: @tr("No version for this instance's Minecraft version.");
-                        wrap: word-wrap;
-                        font-size: 13px * root.s;
-                        color: Tokens.color-warning;
-                    }
-                    Rectangle { height: 4px * root.s; }
                     AccentButton {
                         s: root.s;
                         icon: root.sel.installed ? Icons.refresh-cw : Icons.download;

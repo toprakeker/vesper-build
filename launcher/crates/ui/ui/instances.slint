@@ -267,11 +267,12 @@ export component InstancesView inherits Rectangle {
                     Chip { text: root.current.loader + " " + root.current.version; font-size: 12px * root.s; tint: Tokens.color-text; }
                     Chip { text: @tr("{} mods", root.current.mods); font-size: 12px * root.s; tint: Tokens.color-text; }
                 }
-                Rectangle { height: 1px; background: Tokens.color-glass-rim; }
-                InfoRow { s: root.s; icon: Icons.clock; label: @tr("Last played"); value: root.current.last-played; }
-                InfoRow { s: root.s; icon: Icons.play; label: @tr("Playtime"); value: root.current.playtime; }
-                InfoRow { s: root.s; icon: Icons.memory-stick; label: @tr("Memory"); value: root.current.memory; }
-                InfoRow { s: root.s; icon: Icons.box; label: @tr("Fabric Loader"); value: root.current.loader-version == "" ? @tr("latest") : root.current.loader-version; }
+                // Short windows: the details go (they are on the tile and in Settings), the actions stay.
+                if root.panel-h >= 330px * root.s: Rectangle { height: 1px; background: Tokens.color-glass-rim; }
+                if root.panel-h >= 330px * root.s: InfoRow { s: root.s; icon: Icons.clock; label: @tr("Last played"); value: root.current.last-played; }
+                if root.panel-h >= 330px * root.s: InfoRow { s: root.s; icon: Icons.play; label: @tr("Playtime"); value: root.current.playtime; }
+                if root.panel-h >= 330px * root.s: InfoRow { s: root.s; icon: Icons.memory-stick; label: @tr("Memory"); value: root.current.memory; }
+                if root.panel-h >= 330px * root.s: InfoRow { s: root.s; icon: Icons.box; label: @tr("Fabric Loader"); value: root.current.loader-version == "" ? @tr("latest") : root.current.loader-version; }
                 HorizontalLayout {
                     spacing: 2px;
                     alignment: start;

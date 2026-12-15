@@ -47,7 +47,7 @@ component RamSlider inherits Rectangle {
     in property <int> maximum: 16384;
     in property <float> s: 1;
     callback changed(int);
-    height: 24px * root.s;
+    height: max(24px, 24px * root.s);
     property <float> f: Math.clamp((root.value - root.minimum) / max(1, root.maximum - root.minimum), 0, 1);
     accessible-role: slider;
     accessible-label: @tr("Memory");

@@ -123,6 +123,18 @@ fn section(ui: &Ui, label: &str, idx: i32) {
     }
 }
 
+/// Clicks a control in the settings body, scrolling it into view first (small windows).
+fn click_scrolling(ui: &Ui, label: &str) -> bool {
+    let (w, h) = ui.logical();
+    for _ in 0..5 {
+        if ui.find(label).is_some() {
+            return ui.click(label);
+        }
+        ui.scroll_at(w * 0.65, h * 0.7, -240.0);
+    }
+    ui.click(label)
+}
+
 #[allow(dead_code)]
 fn wait_idle(ui: &Ui, secs: f32) {
     ui.wait("background work finished", secs, |u| !u.l().get_busy());
@@ -175,7 +187,7 @@ pub fn full(ui: &Ui, _frame: &Rc<RefCell<Vec<String>>>) {
         ui.pump(300);
         ui.snap("13-signin-code-copied");
         let before = crate::system::side_effects().len();
-        ui.click("~Open ");
+        ui.click("~Open {}");
         ui.pump(300);
         if !crate::system::side_effects()[before..].iter().any(|e| e.starts_with("open_url")) {
             ui.note("fail", "dead-control", "\"Open microsoft.com/link\" did not open the browser".into());
@@ -313,16 +325,18 @@ pub fn full(ui: &Ui, _frame: &Rc<RefCell<Vec<String>>>) {
     }
     ui.click("Add content");
     ui.pump(300);
-    search(ui, "");
+    search(ui, "long");
     ui.wait("results", 15.0, |u| !u.l().get_browse_loading() && u.l().get_browse_results().row_count() > 0);
     ui.click("~Extremely Long Project Name");
     ui.wait("versions", 10.0, |u| !u.l().get_versions_loading());
     ui.snap("44-browser-long-name-selected");
+    search(ui, "türkçe");
     ui.click("~Türkçe Arayüz");
     ui.wait("versions", 10.0, |u| !u.l().get_versions_loading());
     ui.snap("45-browser-turkish-selected");
     // Scroll to the bottom and page.
-    if let Some(r) = ui.find("~Filler mod") {
+    search(ui, "");
+    if let Some(r) = ui.find("~Filler mod").or_else(|| ui.find("~Sodium")) {
         let (x, y) = r.center();
         ui.scroll_at(x, y, -4000.0);
         ui.snap("46-browser-scrolled-bottom");
@@ -471,10 +485,10 @@ pub fn full(ui: &Ui, _frame: &Rc<RefCell<Vec<String>>>) {
     ui.click("Animations");
     section(ui, "Launching", 1);
     ui.click("Keep open");
-    ui.click("Start with the computer");
+    click_scrolling(ui, "Start with the computer");
     ui.pump(300);
     ui.snap("72-settings-launching-changed");
-    ui.click("Start with the computer");
+    click_scrolling(ui, "Start with the computer");
     section(ui, "Memory & Java", 9);
     ui.pump(300);
     if let Some(r) = ui.find("Memory") {
