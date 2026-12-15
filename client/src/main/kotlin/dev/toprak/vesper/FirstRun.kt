@@ -24,7 +24,10 @@ object FirstRun {
         ClientLifecycleEvents.CLIENT_STARTED.register { mc ->
             runCatching {
                 val props = Properties()
-                if (Files.exists(file)) Files.newBufferedReader(file).use { props.load(it) }
+                // a damaged state file (not text, half written) counts as "not run yet" and is rewritten below; before,
+                // its read error skipped the defaults and logged a stack trace on every start
+                if (Files.exists(file)) runCatching { Files.newInputStream(file).use { props.load(it) } }
+                    .onFailure { Vesper.log.info("Vesper state file was unreadable ({}); starting it again", it.toString()); props.clear() }
                 if (props.getProperty(KEY) == "true") return@runCatching
                 val opt = mc.options.guiScale()
                 // An instance imported from another launcher carries the player's own options.txt

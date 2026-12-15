@@ -59,6 +59,7 @@ import dev.toprak.vesper.ui.kit.PageScaffold
 import dev.toprak.vesper.ui.kit.Panel
 import dev.toprak.vesper.ui.kit.RoundIcon
 import dev.toprak.vesper.ui.kit.ScrollFades
+import dev.toprak.vesper.ui.kit.scrollThumb
 import dev.toprak.vesper.ui.kit.SearchField
 import dev.toprak.vesper.ui.kit.SectionHeader
 import dev.toprak.vesper.ui.kit.SliderBar
@@ -215,15 +216,15 @@ class VesperSettingsScreen(parent: Screen?) : VesperPage(parent, ScreenSwaps.Kin
                 Item.Link("Classic online options", "Including the telemetry details screen.", Icons.appWindow) { pressVanilla("options.online") },
             )),
             Section("motion", "Motion blur", PI.eye, motionBlurItems()),
-            Section("vesper", "Vesper", PI.sparkle, vesperFlags() + listOf(
+            // the two links first: under 13 switches they sat below the fold, where nobody found VesperConfig
+            Section("vesper", "Vesper", PI.sparkle, listOf(
                 Item.Link("Mod settings (VesperConfig)", "Every mod's options, HUD editor, keybinds and profiles. Right Shift opens it anywhere.", Icons.puzzle) {
-                    lastSection = section; later { dev.toprak.vesper.vconfig.VcScreen.open() }
+                    lastSection = section; later { dev.toprak.vesper.vconfig.VcScreen.open(parent = this) }
                 },
                 Item.Link("Accounts", "Switch the signed-in account.", Icons.users) {
                     lastSection = section; later { dev.toprak.vesper.account.AccountsScreen.open(this) }
                 },
-                Item.Note("Vesper ${Vesper.version()}", "Fabric 1.21.11"),
-            )),
+            ) + vesperFlags() + Item.Note("Vesper ${Vesper.version()}", "Fabric 1.21.11")),
             Section("other", "Other", PI.grid,
                 other.map { w -> Item.Link(w.message.string.ifBlank { "Icon button" }, if (w.message.string.isBlank()) "Added by another mod, without a label" else "Added by another mod", Icons.puzzle) { (w as AbstractButton).let { b -> lastSection = section; later { b.onPress(KeyEvent(257, 0, 0)) } } } } +
                     listOf(
@@ -300,7 +301,8 @@ class VesperSettingsScreen(parent: Screen?) : VesperPage(parent, ScreenSwaps.Kin
                     if (rows.isEmpty()) EmptyState(PI.search, "Nothing found", "No setting is called anything like “$query”.")
                     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
                     Box(Modifier.fillMaxSize()) {
-                    LazyColumn(Modifier.fillMaxSize(), state = listState) {
+                    // rows never wider than ~900 dp: on an ultrawide the label sat a hand's width from its control
+                    LazyColumn(Modifier.fillMaxHeight().widthIn(max = 900.dp).fillMaxWidth().scrollThumb(listState), state = listState) {
                         itemsIndexed(rows, key = { i, (s, it) -> s.id + "/" + i + "/" + it.title }) { _, (s, it) ->
                             Column {
                                 if (query.isNotBlank()) BasicText(s.title.uppercase(), style = textStyle(T.caption, C.textFaint, FontWeight.SemiBold, T.capsTracking))
@@ -366,7 +368,7 @@ class VesperSettingsScreen(parent: Screen?) : VesperPage(parent, ScreenSwaps.Kin
                 @Suppress("UNUSED_VARIABLE") val r2 = rev
                 Choice(item.labels, item.get(), { item.set(it); rev++ }, compact, Modifier.width(if (compact) 260.dp else 360.dp), id = "choice-${item.title}")
             }
-            is Item.Link -> Line(item.title, item.body) { VButton("Open", item.action, Kind.SECONDARY, Icons.arrowRight, compact = true) }
+            is Item.Link -> Line(item.title, item.body) { VButton("Open", item.action, Kind.SECONDARY, Icons.arrowRight, compact = true, id = "link-${item.title}") }
             is Item.Note -> Line(item.title, null) {
                 BasicText(item.body, Modifier.widthIn(max = 360.dp), style = textStyle(T.bodySm, C.textSecondary).copy(textAlign = TextAlign.End), maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
@@ -444,7 +446,13 @@ class VesperSettingsScreen(parent: Screen?) : VesperPage(parent, ScreenSwaps.Kin
     private fun valueLabel(o: OptionInstance<Any>, v: Any?): String {
         val full = runCatching { (o.toString as Function<Any?, Component>).apply(v).string }.getOrDefault(v.toString())
         val cap = o.caption.string
-        return full.removePrefix("$cap: ").removePrefix("$cap:").trim()
+        // "Caption: value" in most languages, "Caption：value" (full-width colon) in Japanese/Chinese: 0.5.2 only
+        // stripped the ASCII form, so Japanese rows showed "描画距離：12チ…" with the number cut off
+        if (cap.isNotEmpty() && full.startsWith(cap)) {
+            val rest = full.substring(cap.length).trimStart()
+            if (rest.startsWith(":") || rest.startsWith("：")) return rest.substring(1).trim()
+        }
+        return full.trim()
     }
 
     companion object {

@@ -142,6 +142,8 @@ internal fun fmtNum(v: Float, whole: Boolean, step: Float): String = when {
 }
 
 internal fun snap(v: Float, min: Float, max: Float, step: Float, whole: Boolean): Float {
+    // another mod's slider metadata can be inverted (max < min): don't let coerceIn throw inside the page
+    if (!(max >= min)) return v
     var x = v.coerceIn(min, max)
     if (step > 0f) x = (min + ((x - min) / step).roundToInt() * step).coerceIn(min, max)
     if (whole) x = x.roundToInt().toFloat()

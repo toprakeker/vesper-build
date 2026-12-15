@@ -23,6 +23,28 @@ object OcHooks {
     /** OneConfig's own action, kept so it can be handed back exactly. */
     private var original: Function1<Boolean, Boolean>? = null
 
+    /**
+     * OneConfig's first-launch toast says "Press Right Shift to open OneConfig", which is wrong once the key opens
+     * VesperConfig (and it sat over the play card). It is retired here and the menu shows Vesper's own hint once.
+     */
+    @Volatile var firstLaunchHint = false
+
+    private fun retireOneConfigWelcome() {
+        runCatching {
+            val shown = runCatching {
+                org.polyfrost.oneconfig.internal.OneConfig::class.java.getDeclaredField("firstLaunchToast").apply { isAccessible = true }.get(null) != null
+            }.getOrDefault(false)
+            if (org.polyfrost.oneconfig.internal.OneConfigConfig.showFirstLaunchMessage || shown) {
+                org.polyfrost.oneconfig.internal.OneConfigConfig.markFirstLaunchShown()
+                if (shown) org.polyfrost.oneconfig.internal.OneConfig.dismissFirstLaunchToast()
+                firstLaunchHint = true
+            }
+        }.onFailure { Vesper.log.debug("VesperConfig: OneConfig's welcome toast left alone ({})", it.toString()) }
+    }
+
+    /** The menu key's name as the player has it bound ("Right Shift" unless changed). */
+    fun keyName(): String = runCatching { org.polyfrost.oneconfig.internal.OneConfigConfig.oneConfigKeybind.displayName() }.getOrNull()?.ifBlank { null } ?: "Right Shift"
+
     fun init() {
         // CLIENT_STARTED runs after every client entrypoint (OneConfig's included), so mod order doesn't matter
         ClientLifecycleEvents.CLIENT_STARTED.register { apply() }
@@ -39,6 +61,7 @@ object OcHooks {
             }.getOrNull()
             org.polyfrost.oneconfig.internal.OneConfigConfig.setOpenAction { pressed -> onKey(pressed) }
             installed = true
+            retireOneConfigWelcome()
             Vesper.log.info("VesperConfig: OneConfig's menu key ({}) now opens VesperConfig",
                 runCatching { org.polyfrost.oneconfig.internal.OneConfigConfig.oneConfigKeybind.displayName() }.getOrDefault("?"))
         }.onFailure {
@@ -70,7 +93,10 @@ object OcHooks {
             when {
                 s is VcScreen -> if (!s.capturingKeys) s.closeNow()
                 s == null -> VcScreen.openNow()
-                else -> {} // another screen (chat, inventory, a mod's menu) has the keyboard
+                // Vesper's own menus have no text field: the key works there too, and closing comes back to them
+                s is dev.toprak.vesper.ui.VesperMenuScreen -> VcScreen.openNow(parent = s)
+                s is dev.toprak.vesper.ui.VesperPauseScreen -> { s.navigatingAway(); VcScreen.openNow(parent = s) }
+                else -> {} // another screen (chat, inventory, a text field, a mod's menu) has the keyboard
             }
         }
         return true

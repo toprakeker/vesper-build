@@ -32,9 +32,7 @@ abstract class VesperPage(val parent: Screen?, val kind: ScreenSwaps.Kind) : Com
     val pageNav = object : PageNav {
         override val pages: List<PageId>?
             get() = if (inWorld) null else buildList {
-                add(PageId.PLAY); add(PageId.WORLDS); add(PageId.SERVERS)
-                if (FabricLoader.getInstance().isModLoaded("modmenu")) add(PageId.MODS)
-                add(PageId.SETTINGS)
+                add(PageId.PLAY); add(PageId.WORLDS); add(PageId.SERVERS); add(PageId.MODS); add(PageId.SETTINGS)
             }
         override fun open(page: PageId) = go { pageScreen(page) }
     }
@@ -47,7 +45,7 @@ abstract class VesperPage(val parent: Screen?, val kind: ScreenSwaps.Kind) : Com
             PageId.WORLDS -> ScreenSwaps.worlds(root)
             PageId.SERVERS -> ScreenSwaps.servers(root)
             PageId.SETTINGS -> ScreenSwaps.settings(root)
-            PageId.MODS -> Class.forName("com.terraformersmc.modmenu.gui.ModsScreen").getConstructor(Screen::class.java).newInstance(this) as Screen
+            PageId.MODS -> dev.toprak.vesper.ui.modsScreen(this)
         }
     }
 
@@ -93,10 +91,7 @@ abstract class VesperPage(val parent: Screen?, val kind: ScreenSwaps.Kind) : Com
     /** Lists sit on glass over the world: a partial blur keeps them calm (full blur over a live world). */
     override fun blurAlpha(): Float = if (inWorld) 1f else 0.55f
 
-    override fun densityScale(): Float {
-        val h = client.window.height.coerceAtLeast(1)
-        return (h / 720f).coerceIn(0.9f, 2.5f)
-    }
+    override fun densityScale(): Float = dev.toprak.vesper.ui.VesperDensity.of(client)
 
     override val drawsControllerFocusRing: Boolean get() = false
 }

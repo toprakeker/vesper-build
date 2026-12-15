@@ -131,7 +131,7 @@ object SystemMedia {
             if (b == null) {
                 givenUp = true; running.set(false)
                 Minecraft.getInstance().execute { supported = false; track = null }
-                Vesper.log.info("System media: no backend on this platform, the music widget shows game music only")
+                Vesper.log.info("System media: no backend on this platform (Linux: MPRIS over busctl/playerctl, macOS: nowplaying-cli); the music widget stays hidden")
                 return
             }
             try {

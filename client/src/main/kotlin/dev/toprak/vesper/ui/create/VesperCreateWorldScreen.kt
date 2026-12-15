@@ -210,15 +210,29 @@ class VesperCreateWorldScreen(private val host: CreateWorldScreen) : VesperPage(
     }
 }
 
-/** A labelled setting row: title + one-line explanation on the left, the control on the right. */
+/**
+ * A labelled setting row: title + one-line explanation on the left, the control on the right. In a narrow panel (a
+ * small or 4:3 window) the control goes under the text instead: side by side, a 300 dp segmented control left the
+ * title ~60 dp and cut "Game mode" and every explanation down to a word or two.
+ */
 @Composable
 internal fun Setting(title: String, body: String?, control: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(end = S.lg)) {
-            BasicText(title, style = textStyle(T.body, C.text, FontWeight.Medium, family = T.display))
-            if (!body.isNullOrBlank()) BasicText(body, style = textStyle(T.bodySm, C.textMuted), maxLines = 2, overflow = TextOverflow.Ellipsis)
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val stacked = maxWidth < 520.dp
+        val text: @Composable (Modifier) -> Unit = { m ->
+            Column(m) {
+                BasicText(title, style = textStyle(T.body, C.text, FontWeight.Medium, family = T.display))
+                if (!body.isNullOrBlank()) BasicText(body, style = textStyle(T.bodySm, C.textMuted), maxLines = if (stacked) 3 else 2, overflow = TextOverflow.Ellipsis)
+            }
         }
-        control()
+        if (stacked) Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+            text(Modifier.fillMaxWidth())
+            Spacer(Modifier.height(S.sm))
+            control()
+        } else Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            text(Modifier.weight(1f).padding(end = S.lg))
+            control()
+        }
     }
 }
 

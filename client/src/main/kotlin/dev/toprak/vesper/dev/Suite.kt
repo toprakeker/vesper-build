@@ -52,25 +52,25 @@ import kotlin.math.abs
  * -Dvesper.suite.part=all|blur picks the walk (blur = only the in-world motion blur part, for the OpenGL run).
  */
 internal object Suite {
-    private val dir: File? = System.getProperty("vesper.suite")?.let { File(it).apply { mkdirs() } }
+    internal val dir: File? = System.getProperty("vesper.suite")?.let { File(it).apply { mkdirs() } }
     val enabled get() = dir != null
-    private val part = System.getProperty("vesper.suite.part") ?: "all"
+    internal val part = System.getProperty("vesper.suite.part") ?: "all"
 
-    private class Step(val name: String, val timeoutMs: Long, val until: (Minecraft) -> Boolean, val run: (Minecraft) -> Unit)
-    private val steps = ArrayDeque<Step>()
+    internal class Step(val name: String, val timeoutMs: Long, val until: (Minecraft) -> Boolean, val run: (Minecraft) -> Unit)
+    internal val steps = ArrayDeque<Step>()
     private var cur: Step? = null
-    private var curAt = 0L
-    private var seq = 0
+    internal var curAt = 0L
+    internal var seq = 0
     private val results = ArrayList<String>()
 
     // ------------------------------------------------------------------------------------------------ DSL
-    private fun step(name: String, timeoutMs: Long = 30_000, until: (Minecraft) -> Boolean = { true }, run: (Minecraft) -> Unit) {
+    internal fun step(name: String, timeoutMs: Long = 30_000, until: (Minecraft) -> Boolean = { true }, run: (Minecraft) -> Unit) {
         steps += Step(name, timeoutMs, until, run)
     }
-    private fun waitMs(ms: Long) { val t = longArrayOf(0); step("wait", ms + 5000, { System.currentTimeMillis() - t[0] >= ms }) { t[0] = System.currentTimeMillis() } }
-    private fun waitFor(name: String, timeoutMs: Long = 20_000, cond: (Minecraft) -> Boolean) = step("wait-$name", timeoutMs, cond) {}
+    internal fun waitMs(ms: Long) { val t = longArrayOf(0); step("wait", ms + 5000, { System.currentTimeMillis() - t[0] >= ms }) { t[0] = System.currentTimeMillis() } }
+    internal fun waitFor(name: String, timeoutMs: Long = 20_000, cond: (Minecraft) -> Boolean) = step("wait-$name", timeoutMs, cond) {}
     /** Real input: [cmds] is computed when the step runs (bounds are known by then). */
-    private fun act(name: String, cmds: (Minecraft) -> List<String>) {
+    internal fun act(name: String, cmds: (Minecraft) -> List<String>) {
         val id = IntArray(1)
         step("act-$name", 180_000, { File(dir, "done-%03d-$name".format(id[0])).exists() }) { mc ->
             id[0] = ++seq
@@ -78,26 +78,29 @@ internal object Suite {
             File(dir, "act-%03d-$name".format(id[0])).writeText(c.joinToString("\n", postfix = "\n"))
         }
     }
-    private fun shot(name: String, settleMs: Long = 900) = act("shot-$name") { listOf("sleep ${settleMs / 1000.0}", "shot $name") }
+    internal fun shot(name: String, settleMs: Long = 900) = act("shot-$name") { listOf("sleep ${settleMs / 1000.0}", "shot $name") }
 
-    private fun pass(name: String, detail: String = "") = record("PASS $name $detail")
-    private fun fail(name: String, detail: String = "") = record("FAIL $name $detail")
-    private fun info(name: String, detail: String) = record("INFO $name $detail")
-    private fun check(name: String, ok: Boolean, detail: String = "") = if (ok) pass(name, detail) else fail(name, detail)
-    private fun record(line: String) {
+    internal fun pass(name: String, detail: String = "") = record("PASS $name $detail")
+    internal fun fail(name: String, detail: String = "") = record("FAIL $name $detail")
+    internal fun info(name: String, detail: String) = record("INFO $name $detail")
+    internal fun check(name: String, ok: Boolean, detail: String = "") = if (ok) pass(name, detail) else fail(name, detail)
+    internal fun record(line: String) {
         results += line; Vesper.log.info("[suite] {}", line)
         File(dir, "results.txt").writeText(results.joinToString("\n") + "\n")
     }
-    private fun meta(line: String) = File(dir, "meta.txt").appendText(line + "\n")
+    internal fun meta(line: String) = File(dir, "meta.txt").appendText(line + "\n")
 
-    private fun r(id: String) = Harness.bounds(id) ?: VcHarness.rect(id)
-    private fun xy(id: String): String? = r(id)?.let { "${it.center.x.toInt()} ${it.center.y.toInt()}" }
-    private fun click(id: String, after: Double = 0.9): List<String> =
+    internal fun r(id: String) = Harness.bounds(id) ?: VcHarness.rect(id)
+    /** Where the game window sits on the X screen (the QA tour resizes it; moves are in screen pixels). */
+    @Volatile internal var originX = 0
+    @Volatile internal var originY = 0
+    internal fun xy(id: String): String? = r(id)?.let { "${it.center.x.toInt() + originX} ${it.center.y.toInt() + originY}" }
+    internal fun click(id: String, after: Double = 0.9): List<String> =
         xy(id)?.let { listOf("move $it", "sleep 0.35", "click", "sleep $after") } ?: listOf("log missing $id")
-    private fun hover(id: String, after: Double = 0.8): List<String> = xy(id)?.let { listOf("move $it", "sleep $after") } ?: listOf("log missing $id")
-    private fun rectMeta(shotName: String, id: String) { r(id)?.let { meta("$shotName $id ${it.left.toInt()} ${it.top.toInt()} ${it.width.toInt()} ${it.height.toInt()}") } }
-    private fun scr(mc: Minecraft) = mc.screen?.javaClass?.simpleName ?: "none"
-    private fun f2(v: Float) = String.format(Locale.ROOT, "%.2f", v)
+    internal fun hover(id: String, after: Double = 0.8): List<String> = xy(id)?.let { listOf("move $it", "sleep $after") } ?: listOf("log missing $id")
+    internal fun rectMeta(shotName: String, id: String) { r(id)?.let { meta("$shotName $id ${it.left.toInt()} ${it.top.toInt()} ${it.width.toInt()} ${it.height.toInt()}") } }
+    internal fun scr(mc: Minecraft) = mc.screen?.javaClass?.simpleName ?: "none"
+    internal fun f2(v: Float) = String.format(Locale.ROOT, "%.2f", v)
 
     fun init() {
         val d = dir ?: return
@@ -129,6 +132,7 @@ internal object Suite {
 
     // ------------------------------------------------------------------------------------------------ plan
     private fun plan() {
+        if (part == "qa") { QaTour.plan(this); return }
         step("boot", 600_000, { it.overlay == null && it.screen != null }) {}
         waitMs(6000)
         step("boot-check") { mc ->
@@ -225,7 +229,7 @@ internal object Suite {
     }
 
     // ------------------------------------------------------------------------------------------------ settings
-    private fun options(mc: Minecraft): Map<String, OptionInstance<*>> {
+    internal fun options(mc: Minecraft): Map<String, OptionInstance<*>> {
         val out = LinkedHashMap<String, OptionInstance<*>>()
         var c: Class<*>? = mc.options.javaClass
         while (c != null) {
@@ -270,7 +274,7 @@ internal object Suite {
         step("settings-coverage") { mc -> info("settings-controls-tested", "${tested.size}: ${tested.sorted().joinToString()}") }
         // a vanilla sub-screen opened from the hub comes back to the hub
         act("settings-controls-again") { click("settings-controls", 1.0) }
-        act("settings-keybinds") { click("btn-Open", 2.5) + listOf("shot settings-keybinds-screen") }
+        act("settings-keybinds") { click("link-Key binds and mouse", 2.5) + listOf("shot settings-keybinds-screen") }
         step("settings-keybinds-check") { mc -> check("settings-subscreen-opens", mc.screen !is VesperSettingsScreen, "screen=${scr(mc)}") }
         act("settings-keybinds-esc") { listOf("key Escape", "sleep 2.0") }
         step("settings-keybinds-back") { mc -> check("settings-subscreen-returns", mc.screen is VesperSettingsScreen, "screen=${scr(mc)}") }
@@ -462,7 +466,7 @@ internal object Suite {
         step("create-check") { mc -> check("worlds-create-and-join", mc.level != null && mc.player != null, "level=${mc.level != null}") ; info("world-folder", mc.singleplayerServer?.worldData?.levelName ?: "?") }
     }
 
-    private fun worldCreateHeadless() {
+    internal fun worldCreateHeadless() {
         step("world") { mc ->
             val name = "vesper-suite-blur"
             val cfg = net.minecraft.world.level.WorldDataConfiguration.DEFAULT
@@ -474,7 +478,7 @@ internal object Suite {
         joinWait("headless")
     }
 
-    private fun joinWait(tag: String) {
+    internal fun joinWait(tag: String) {
         var inAt = 0L
         step("join-$tag", 300_000, { mc ->
             val s = mc.screen
@@ -595,12 +599,12 @@ internal object Suite {
         waitMs(2000)
     }
 
-    private fun leaveWorld() {
+    internal fun leaveWorld() {
         step("leave") { mc -> mc.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE) }
         waitMs(4000)
     }
 
-    private fun quit() {
+    internal fun quit() {
         step("quit") { mc -> File(dir, "done").writeText(results.joinToString("\n") + "\n"); mc.stop() }
     }
 

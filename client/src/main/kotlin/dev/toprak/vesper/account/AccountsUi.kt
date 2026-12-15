@@ -68,7 +68,7 @@ fun AccountsPage(onChanged: () -> Unit, say: (String) -> Unit) {
     var busy by remember { mutableStateOf<String?>(null) }
     val st = Accounts.state
     Row(verticalAlignment = Alignment.CenterVertically) {
-        BasicText("Accounts come from the Modrinth App on this computer (read-only). Vesper never opens a Microsoft sign-in.",
+        BasicText("The account the Vesper launcher started the game with, plus any signed in to the Modrinth App on this computer (read-only). Add accounts in the Vesper launcher.",
             Modifier.weight(1f), style = textStyle(T.caption, C.textMuted, lineHeight = 1.4f))
         Spacer(Modifier.width(S.md))
         VcButton("Refresh", Icons.refresh) { Accounts.refresh { rev = Accounts.revision } }
@@ -77,7 +77,7 @@ fun AccountsPage(onChanged: () -> Unit, say: (String) -> Unit) {
         is Accounts.Loading -> BasicText("Reading accounts…", style = textStyle(T.body, C.textMuted))
         is Accounts.Loaded -> {
             st.error?.let { Notice(it, warn = true) }
-            if (!st.dbFound) Notice("No Modrinth App accounts on this computer. Sign in once in the Modrinth App, then refresh.", warn = false)
+            if (!st.dbFound && st.accounts.size <= 1) Notice("To play on another account, add it in the Vesper launcher and start the game from there.", warn = false)
             val shape = RoundedCornerShape(R.lg)
             Column(Modifier.fillMaxWidth().clip(shape).background(C.surface.copy(alpha = 0.72f), shape).border(1.dp, C.stroke, shape)) {
                 st.accounts.forEachIndexed { i, a ->
@@ -168,7 +168,7 @@ class AccountsScreen(private val parent: Screen?) : ComposeScreen(RenderMode.ON_
         BoxWithConstraints(Modifier.fillMaxSize().background(C.bgDeep.copy(alpha = 0.5f * a.value)), contentAlignment = Alignment.Center) {
             val shape = RoundedCornerShape(20.dp)
             Column(
-                Modifier.width(minOf(620.dp, maxWidth - 40.dp)).heightIn(max = maxHeight - 60.dp)
+                Modifier.width(minOf(620.dp, maxWidth - 40.dp).coerceAtLeast(0.dp)).heightIn(max = (maxHeight - 60.dp).coerceAtLeast(0.dp))
                     .graphicsLayer { alpha = a.value; val s = 0.965f + 0.035f * a.value; scaleX = s; scaleY = s }
                     .clip(shape).background(C.glassStrong, shape).border(1.dp, C.rimStrong, shape).padding(22.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -188,7 +188,7 @@ class AccountsScreen(private val parent: Screen?) : ComposeScreen(RenderMode.ON_
 
     override fun onClose() { client.setScreen(parent) }
     override fun blurAlpha(): Float = appear.coerceIn(0f, 1f)
-    override fun densityScale(): Float = (client.window.height.coerceAtLeast(1) / 720f).coerceIn(0.85f, 2.5f)
+    override fun densityScale(): Float = dev.toprak.vesper.ui.VesperDensity.of(client, 0.85f)
     override val drawsControllerFocusRing: Boolean get() = false
 
     companion object {

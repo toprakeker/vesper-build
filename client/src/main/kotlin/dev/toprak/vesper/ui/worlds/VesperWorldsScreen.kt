@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -64,6 +65,7 @@ import dev.toprak.vesper.ui.kit.PageScaffold
 import dev.toprak.vesper.ui.kit.Panel
 import dev.toprak.vesper.ui.kit.RoundIcon
 import dev.toprak.vesper.ui.kit.ScrollFades
+import dev.toprak.vesper.ui.kit.scrollThumb
 import dev.toprak.vesper.ui.kit.SearchField
 import dev.toprak.vesper.ui.kit.SectionHeader
 import dev.toprak.vesper.ui.kit.VButton
@@ -282,7 +284,7 @@ class VesperWorldsScreen(parent: Screen?) : VesperPage(parent, ScreenSwaps.Kind.
                             if (shown.isEmpty()) EmptyState(PI.search, "No match", "No world name contains “$query”.")
                             val listState = androidx.compose.foundation.lazy.rememberLazyListState()
                             Box(Modifier.fillMaxSize()) {
-                            LazyColumn(Modifier.fillMaxSize(), state = listState, verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)) {
+                            LazyColumn(Modifier.fillMaxSize().scrollThumb(listState), state = listState, verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)) {
                                 items(shown, key = { it.id }) { w ->
                                     WorldCard(w, w.id == selected, compact, { selected = w.id }, { play(w) })
                                 }
@@ -303,26 +305,30 @@ class VesperWorldsScreen(parent: Screen?) : VesperPage(parent, ScreenSwaps.Kind.
     private fun Detail(w: WorldItem?, compact: Boolean, modifier: Modifier) {
         Panel(modifier, padding = if (compact) S.md else S.lg) {
             if (w == null) { EmptyState(PI.map, "Pick a world", "Its details and actions show up here."); return@Panel }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                WorldIcon(w, if (compact) 56.dp else 72.dp)
-                Spacer(Modifier.width(S.md))
-                Column(Modifier.weight(1f)) {
-                    BasicText(w.name, style = textStyle(if (compact) T.bodyLg else T.title, C.text, FontWeight.SemiBold, family = T.display), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (w.id != w.name) BasicText("Folder: ${w.id}", style = textStyle(T.caption, C.textMuted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // the facts scroll, the actions never do: at 854x480 the old single column pushed Edit/Backup half out of
+            // the panel and Folder, Re-create and Delete out of reach
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    WorldIcon(w, if (compact) 48.dp else 72.dp)
+                    Spacer(Modifier.width(S.md))
+                    Column(Modifier.weight(1f)) {
+                        BasicText(w.name, style = textStyle(if (compact) T.bodyLg else T.title, C.text, FontWeight.SemiBold, family = T.display), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (w.id != w.name) BasicText("Folder: ${w.id}", style = textStyle(T.caption, C.textMuted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                Spacer(Modifier.height(if (compact) S.sm else S.lg))
+                InfoLine("Mode", w.mode)
+                InfoLine("Commands", if (w.cheats) "Allowed" else "Off")
+                if (w.difficulty.isNotBlank()) InfoLine("Difficulty", w.difficulty)
+                InfoLine("Last played", relativeTime(w.lastPlayed))
+                if (w.version.isNotBlank()) InfoLine("Version", w.version)
+                InfoLine("Size on disk", humanBytes(w.size))
+                if (w.warning != null) {
+                    Spacer(Modifier.height(S.sm))
+                    BasicText(w.warning, style = textStyle(T.bodySm, C.warn), maxLines = 3)
                 }
             }
-            Spacer(Modifier.height(S.lg))
-            InfoLine("Mode", w.mode)
-            InfoLine("Commands", if (w.cheats) "Allowed" else "Off")
-            if (w.difficulty.isNotBlank()) InfoLine("Difficulty", w.difficulty)
-            InfoLine("Last played", relativeTime(w.lastPlayed))
-            if (w.version.isNotBlank()) InfoLine("Version", w.version)
-            InfoLine("Size on disk", humanBytes(w.size))
-            if (w.warning != null) {
-                Spacer(Modifier.height(S.sm))
-                BasicText(w.warning, style = textStyle(T.bodySm, C.warn), maxLines = 3)
-            }
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.height(S.sm))
             VButton("Play", { play(w) }, Kind.PRIMARY, Icons.playSolid, compact, enabled = w.summary.primaryActionActive(), fill = true, id = "world-play")
             Spacer(Modifier.height(S.sm))
             Row(horizontalArrangement = Arrangement.spacedBy(S.sm)) {

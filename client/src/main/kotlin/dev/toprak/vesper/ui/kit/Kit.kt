@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -78,6 +79,7 @@ import dev.toprak.vesper.ui.cheapShadow
 import dev.toprak.vesper.ui.coolEdge
 import dev.toprak.vesper.ui.coolLayer
 import dev.toprak.vesper.ui.floating
+import dev.toprak.vesper.ui.focusHalo
 import dev.toprak.vesper.ui.glass
 import dev.toprak.vesper.ui.lerpColor
 import dev.toprak.vesper.ui.textStyle
@@ -131,7 +133,9 @@ fun PageScaffold(
             drawRect(Brush.verticalGradient(0f to C.bgDeep.copy(alpha = 0.7f), 1f to Color.Transparent, startY = 0f, endY = topH),
                 size = androidx.compose.ui.geometry.Size(w, topH))
         }
-        Column(Modifier.fillMaxSize().padding(start = edge, end = edge, bottom = edge)) {
+        // ultrawide: the page keeps a readable width, centred (2560x1080 stretched every settings row across the
+        // whole screen, the label a metre away from its control)
+        Column(Modifier.align(Alignment.TopCenter).widthIn(max = 1360.dp).fillMaxSize().padding(start = edge, end = edge, bottom = edge)) {
             // top band: wordmark | page nav | close
             Box(Modifier.fillMaxWidth().height(band)) {
                 Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) {
@@ -228,9 +232,10 @@ fun VButton(
             .onGloballyPositioned { Harness.cardBounds(id ?: "btn-$label", it.boundsInRoot(), density) }
             .height(if (compact) 32.dp else 38.dp)
             .then(if (fill) Modifier.fillMaxWidth() else Modifier)
+            .then(if (kind == Kind.PRIMARY || kind == Kind.DANGER) Modifier.focusHalo(shape, focused) else Modifier)
             .clip(shape)
             .background(bg, shape)
-            .border(if (focused) 2.dp else 1.dp, if (focused) C.focus else rim, shape)
+            .border(if (focused) 2.dp else 1.dp, if (focused) (if (kind == Kind.PRIMARY) Color.White else C.focus) else rim, shape)
             .clickable(enabled = enabled, interactionSource = source, indication = null, onClick = onClick)
             .padding(horizontal = if (compact) 10.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -649,6 +654,37 @@ fun BoxScope.ScrollFades(state: androidx.compose.foundation.lazy.LazyListState) 
         .background(Brush.verticalGradient(listOf(tint.copy(alpha = 0.9f), Color.Transparent))))
 }
 
+/**
+ * A thin scroll thumb on the right edge while a list can scroll (small windows: rows cut at the panel's bottom
+ * edge with nothing saying there is more). Drawn only; the wheel and drag keep doing the scrolling.
+ */
+fun Modifier.scrollThumb(state: androidx.compose.foundation.ScrollState): Modifier = this.drawWithContent {
+    drawContent()
+    val max = state.maxValue
+    if (max <= 0 || max == Int.MAX_VALUE) return@drawWithContent
+    val h = size.height
+    val thumb = (h * h / (h + max)).coerceAtLeast(24.dp.toPx())
+    val y = (h - thumb) * state.value / max
+    drawRoundRect(Color.White.copy(alpha = 0.22f), androidx.compose.ui.geometry.Offset(size.width - 4.dp.toPx(), y),
+        androidx.compose.ui.geometry.Size(3.dp.toPx(), thumb), androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
+}
+
+/** The same for a lazy list (thumb from the visible item range). */
+fun Modifier.scrollThumb(state: androidx.compose.foundation.lazy.LazyListState): Modifier = this.drawWithContent {
+    drawContent()
+    val info = state.layoutInfo
+    val total = info.totalItemsCount
+    val visible = info.visibleItemsInfo
+    if (total == 0 || visible.isEmpty() || (!state.canScrollForward && !state.canScrollBackward)) return@drawWithContent
+    val h = size.height
+    val frac = (visible.size.toFloat() / total).coerceIn(0.08f, 1f)
+    val thumb = (h * frac).coerceAtLeast(24.dp.toPx())
+    val first = visible.first().index.toFloat()
+    val pos = (first / (total - visible.size).coerceAtLeast(1)).coerceIn(0f, 1f)
+    drawRoundRect(Color.White.copy(alpha = 0.22f), androidx.compose.ui.geometry.Offset(size.width - 4.dp.toPx(), (h - thumb) * pos),
+        androidx.compose.ui.geometry.Size(3.dp.toPx(), thumb), androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
+}
+
 /** Small status chip: dot + label. */
 @Composable
 fun Chip(label: String, color: Color = C.textMuted, dot: Color? = null) {
@@ -670,6 +706,10 @@ fun decodeImage(bytes: ByteArray): ImageBitmap? = runCatching {
     val g = dst.createGraphics(); g.drawImage(src, 0, 0, null); g.dispose()
     PolyImageBitmap(PolyBitmap.fromAwt(dst)) as ImageBitmap
 }.getOrNull()
+
+/** Text from the game's data (server names, MOTDs, world names) without legacy § formatting codes, which a
+ *  Compose text would print literally ("§6§lGolden"). */
+fun plain(s: String?): String = s?.let { net.minecraft.ChatFormatting.stripFormatting(it) ?: it }.orEmpty()
 
 /** "3 min ago", "Yesterday", "12 Mar 2026". */
 fun relativeTime(epochMs: Long, now: Long = System.currentTimeMillis()): String {

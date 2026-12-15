@@ -103,7 +103,7 @@ private fun readPlace(mc: Minecraft): PlaceInfo {
     val ping = if (sp) null else runCatching { mc.player?.let { conn?.getPlayerInfo(it.uuid)?.latency } }.getOrNull()?.takeIf { it > 0 }
     val players = if (sp && lan == null) null else runCatching { conn?.onlinePlayers?.size }.getOrNull()
     val title = if (sp) runCatching { server?.worldData?.levelName?.let { net.minecraft.ChatFormatting.stripFormatting(it) ?: it } }.getOrNull()?.ifBlank { null } ?: "Singleplayer"
-        else mc.currentServer?.name?.ifBlank { null } ?: "Multiplayer"
+        else mc.currentServer?.name?.let { net.minecraft.ChatFormatting.stripFormatting(it) ?: it }?.ifBlank { null } ?: "Multiplayer"
     val detail = if (sp) listOfNotNull(mode, "Day $day").joinToString(" · ")
         else listOfNotNull(mc.currentServer?.ip?.ifBlank { null }, mode).joinToString(" · ")
     return PlaceInfo(sp, title, detail, lan, ping, players, mc.fps, LocalTime.now().format(CLOCK))
@@ -308,7 +308,8 @@ private fun PausePanel(
             if (actions.hasMods) add(PauseEntry(Icons.puzzle, "Mods", actions::mods))
             if (actions.canOpenToLan) add(PauseEntry(Icons.wifi, "Open to LAN", actions::openToLan))
             // VesperConfig (every mod's settings) and the account switcher (part B, 0.5)
-            add(PauseEntry(Icons.puzzle, "Mod settings") { dev.toprak.vesper.vconfig.VcScreen.open() })
+            // back to this menu when it closes (0.5.2 dropped the player into the running game)
+            add(PauseEntry(Icons.puzzle, "Mod settings", actions::modSettings))
             add(PauseEntry(Icons.users, "Accounts") { dev.toprak.vesper.account.AccountsScreen.open(net.minecraft.client.Minecraft.getInstance().screen) })
         }
         val gap = if (compact) 6.dp else S.sm

@@ -121,7 +121,7 @@ class VcState {
  * VesperConfig: Vesper's own settings screen, a frontend over OneConfig's config data (see [Oc]). Opened by
  * OneConfig's menu key (Right Shift by default, see [OcHooks]), from the Vesper menus and from `/vesper`.
  */
-class VcScreen(initial: VcSection = VcSection.MODS) : ComposeScreen(RenderMode.ON_DEMAND, VesperOptions) {
+class VcScreen(initial: VcSection = VcSection.MODS, private val parent: net.minecraft.client.gui.screens.Screen? = null) : ComposeScreen(RenderMode.ON_DEMAND, VesperOptions) {
     val st = VcState().apply { section = initial }
     internal var appear by mutableFloatStateOf(0f)
 
@@ -156,7 +156,7 @@ class VcScreen(initial: VcSection = VcSection.MODS) : ComposeScreen(RenderMode.O
 
     override fun blurAlpha(): Float = (if (client.level != null) 1f else 0.6f) * appear.coerceIn(0f, 1f)
 
-    override fun densityScale(): Float = (client.window.height.coerceAtLeast(1) / 720f).coerceIn(0.85f, 2.5f)
+    override fun densityScale(): Float = dev.toprak.vesper.ui.VesperDensity.of(client, 0.85f)
 
     override val drawsControllerFocusRing: Boolean get() = false
 
@@ -214,26 +214,29 @@ class VcScreen(initial: VcSection = VcSection.MODS) : ComposeScreen(RenderMode.O
             if (st.path.isNotEmpty()) st.path.removeAt(st.path.lastIndex) else { st.mod = null; st.highlight = null }
             return
         }
-        super.onClose()
+        leave()
     }
 
     /** Closes for real (Esc on the top level, the close button, the menu key). */
-    fun closeNow() { st.mod = null; st.recording = null; super.onClose() }
+    fun closeNow() { st.mod = null; st.recording = null; leave() }
+
+    /** Back to the screen it was opened from (the settings hub, the Vesper menu, the pause menu), else the game. */
+    private fun leave() { if (parent != null) client.setScreen(parent) else super.onClose() }
 
     override fun renderBackground(g: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
         super.renderBackground(g, mouseX, mouseY, delta)
     }
 
     companion object {
-        fun open(section: VcSection = VcSection.MODS) {
+        fun open(section: VcSection = VcSection.MODS, parent: net.minecraft.client.gui.screens.Screen? = null) {
             val mc = Minecraft.getInstance()
             // never inside a Compose/input dispatch: after the current frame
-            mc.schedule { openNow(section) }
+            mc.schedule { openNow(section, parent) }
         }
 
-        fun openNow(section: VcSection = VcSection.MODS) {
+        fun openNow(section: VcSection = VcSection.MODS, parent: net.minecraft.client.gui.screens.Screen? = null) {
             val mc = Minecraft.getInstance()
-            runCatching { mc.setScreen(VcScreen(section)) }.onFailure {
+            runCatching { mc.setScreen(VcScreen(section, parent)) }.onFailure {
                 Vesper.log.error("VesperConfig failed to open; opening OneConfig instead", it)
                 OcHooks.openClassic()
             }

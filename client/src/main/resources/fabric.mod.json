@@ -3,7 +3,7 @@
   "id": "vesper",
   "version": "${version}",
   "name": "Vesper",
-  "description": "Toprak's private client core: main menu, network quick-join, music widget. Not for distribution.",
+  "description": "Vesper client: a new main menu and pause menu, Worlds, Servers, Create world and Settings pages, VesperConfig (one settings screen for every OneConfig mod, with a HUD editor), motion blur and a system media widget.",
   "authors": ["Toprak"],
   "license": "All-Rights-Reserved",
   "environment": "client",

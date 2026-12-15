@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -74,11 +75,13 @@ import dev.toprak.vesper.ui.kit.PageScaffold
 import dev.toprak.vesper.ui.kit.Panel
 import dev.toprak.vesper.ui.kit.RoundIcon
 import dev.toprak.vesper.ui.kit.ScrollFades
+import dev.toprak.vesper.ui.kit.scrollThumb
 import dev.toprak.vesper.ui.kit.SearchField
 import dev.toprak.vesper.ui.kit.SectionHeader
 import dev.toprak.vesper.ui.kit.VButton
 import dev.toprak.vesper.ui.kit.VesperPage
 import dev.toprak.vesper.ui.kit.decodeImage
+import dev.toprak.vesper.ui.kit.plain
 import dev.toprak.vesper.ui.lerpColor
 import dev.toprak.vesper.ui.textStyle
 import net.minecraft.SharedConstants
@@ -178,10 +181,14 @@ class VesperServersScreen(parent: Screen?) : VesperPage(parent, ScreenSwaps.Kind
             lan = found.map { s -> lan.firstOrNull { it.data.ip == s.address } ?: Entry(ServerData(s.motd, s.address, ServerData.Type.LAN), Origin.LAN) }
             rev++
         }
-        // a ping that never answers would sit on "pinging" forever
+        // the game's pinger reports a failed connection (unknown host, refused) only through the MOTD it writes: show it
+        // as unreachable at once instead of "Checking status…" next to "Can't connect" for 10 s; a ping that never
+        // answers at all would sit on "pinging" forever
         val now = System.currentTimeMillis()
-        for (e in all()) if (e.data.state() == ServerData.State.PINGING && e.startedAt != 0L && now - e.startedAt > 10_000) {
-            e.data.setState(ServerData.State.UNREACHABLE); e.data.motd = Component.literal("No answer"); rev++
+        for (e in all()) if (e.data.state() == ServerData.State.PINGING && e.startedAt != 0L) {
+            val failed = (e.data.motd?.contents as? net.minecraft.network.chat.contents.TranslatableContents)?.key?.startsWith("multiplayer.status.cannot") == true
+            if (failed) { e.data.setState(ServerData.State.UNREACHABLE); rev++ }
+            else if (now - e.startedAt > 10_000) { e.data.setState(ServerData.State.UNREACHABLE); e.data.motd = Component.literal("No answer"); rev++ }
         }
     }
 
@@ -292,12 +299,12 @@ class VesperServersScreen(parent: Screen?) : VesperPage(parent, ScreenSwaps.Kind
             },
             overlay = { Overlays() },
         ) { compact ->
-            fun match(e: Entry) = query.isBlank() || e.data.name.contains(query, true) || e.data.ip.contains(query, true)
+            fun match(e: Entry) = query.isBlank() || plain(e.data.name).contains(query, true) || e.data.ip.contains(query, true)
             Row(Modifier.fillMaxSize()) {
                 Panel(Modifier.weight(1f).fillMaxHeight(), padding = if (compact) S.sm else S.md) {
                     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
                     Box(Modifier.fillMaxSize()) {
-                    LazyColumn(Modifier.fillMaxSize(), state = listState, verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)) {
+                    LazyColumn(Modifier.fillMaxSize().scrollThumb(listState), state = listState, verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)) {
                         if (showNetwork && match(network)) {
                             item("h-net") { SectionHeader("Quick join", Modifier.padding(horizontal = S.sm)) }
                             item("net") { ServerCard(network, selected === network, compact) }
@@ -336,7 +343,7 @@ class VesperServersScreen(parent: Screen?) : VesperPage(parent, ScreenSwaps.Kind
     @Composable
     private fun BoxScope.Overlays() {
         confirmDelete?.let { e ->
-            ConfirmDialog("Remove “${e.data.name}”?", "It disappears from your saved servers (servers.dat). You can add it again any time.",
+            ConfirmDialog("Remove “${plain(e.data.name).ifBlank { e.data.ip }}”?", "It disappears from your saved servers (servers.dat). You can add it again any time.",
                 "Remove", danger = true, onConfirm = { delete(e) }, onDismiss = { confirmDelete = null })
         }
         when (val d = dialog) {
@@ -421,7 +428,7 @@ class VesperServersScreen(parent: Screen?) : VesperPage(parent, ScreenSwaps.Kind
             Spacer(Modifier.width(if (compact) S.md else 14.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    BasicText(d.name, Modifier.weight(1f, fill = false), style = textStyle(if (compact) T.body else 15.sp, C.text, FontWeight.SemiBold, family = T.display), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BasicText(plain(d.name).ifBlank { d.ip }, Modifier.weight(1f, fill = false), style = textStyle(if (compact) T.body else 15.sp, C.text, FontWeight.SemiBold, family = T.display), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (e.origin == Origin.LAN) { Spacer(Modifier.width(6.dp)); Chip("LAN") }
                     if (e.origin == Origin.NETWORK) { Spacer(Modifier.width(6.dp)); Chip("Quick join", C.accentHover) }
                 }
@@ -448,11 +455,13 @@ class VesperServersScreen(parent: Screen?) : VesperPage(parent, ScreenSwaps.Kind
             @Suppress("UNUSED_VARIABLE") val r = rev
             if (e == null) { EmptyState(Icons.server, "Pick a server", "Its status and actions show up here."); return@Panel }
             val d = e.data
+            // status and MOTD scroll, the actions stay in reach (small windows)
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Favicon(e, if (compact) 56.dp else 72.dp)
                 Spacer(Modifier.width(S.md))
                 Column(Modifier.weight(1f)) {
-                    BasicText(d.name, style = textStyle(if (compact) T.bodyLg else T.title, C.text, FontWeight.SemiBold, family = T.display), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    BasicText(plain(d.name).ifBlank { d.ip }, style = textStyle(if (compact) T.bodyLg else T.title, C.text, FontWeight.SemiBold, family = T.display), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (!client.options.hideServerAddress) BasicText(d.ip, style = textStyle(T.caption, C.textMuted), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -463,17 +472,18 @@ class VesperServersScreen(parent: Screen?) : VesperPage(parent, ScreenSwaps.Kind
                 BasicText(statusText(d), style = textStyle(T.bodySm, C.text, FontWeight.Medium, tabular = true))
             }
             Spacer(Modifier.height(S.sm))
-            val motd = d.motd?.string.orEmpty()
+            val motd = plain(d.motd?.string)
             if (motd.isNotBlank() && d.state() != ServerData.State.UNREACHABLE) {
                 Box(Modifier.fillMaxWidth().background(C.bgDeep.copy(alpha = 0.4f), RoundedCornerShape(R.md)).border(1.dp, C.rim, RoundedCornerShape(R.md)).padding(S.md)) {
                     BasicText(motd, style = textStyle(T.bodySm, C.textSecondary, lineHeight = 1.4f), maxLines = 4, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.height(S.sm))
             }
-            d.version?.string?.takeIf { it.isNotBlank() && d.state() != ServerData.State.UNREACHABLE }?.let {
+            plain(d.version?.string).takeIf { it.isNotBlank() && d.state() != ServerData.State.UNREACHABLE }?.let {
                 Row { BasicText("Server", Modifier.width(80.dp), style = textStyle(T.bodySm, C.textMuted)); BasicText(it, style = textStyle(T.bodySm, if (d.state() == ServerData.State.INCOMPATIBLE) C.danger else C.text, FontWeight.Medium), maxLines = 1) }
             }
-            Spacer(Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(S.sm))
             VButton(if (e.origin == Origin.NETWORK) "Join Toprak Network" else "Join server", { join(e) }, Kind.PRIMARY, Icons.playSolid, compact, fill = true, id = "server-join")
             if (e.origin == Origin.SAVED) {
                 Spacer(Modifier.height(S.sm))
@@ -530,7 +540,7 @@ private fun statusText(d: ServerData): String = when (d.state()) {
         if (d.ping >= 0) append(" · ${d.ping} ms")
         if (d.state() == ServerData.State.INCOMPATIBLE) append(" · different version")
     }
-    ServerData.State.UNREACHABLE -> d.motd?.string?.ifBlank { null } ?: "Can't reach"
+    ServerData.State.UNREACHABLE -> plain(d.motd?.string).ifBlank { null } ?: "Can't reach"
     ServerData.State.PINGING -> "Checking status…"
     else -> if (d.isLan) "On your network" else "Not checked yet"
 }
@@ -540,7 +550,7 @@ private fun motdLine(e: Entry): String {
     return when {
         e.origin == Origin.LAN -> d.ip
         d.state() == ServerData.State.PINGING || d.state() == ServerData.State.INITIAL -> "Checking status…"
-        else -> d.motd?.string?.replace('\n', ' ')?.trim()?.ifBlank { null } ?: statusText(d)
+        else -> plain(d.motd?.string).replace('\n', ' ').trim().ifBlank { null } ?: statusText(d)
     }
 }
 

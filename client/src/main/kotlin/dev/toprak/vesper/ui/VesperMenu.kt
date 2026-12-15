@@ -104,8 +104,8 @@ interface MenuActions {
     fun continueWorld(id: String)
 }
 
-/** The most recently played singleplayer world (folder name) and how many there are. Read once per menu. */
-private class Worlds(val count: Int, val last: String?)
+/** The most recently played singleplayer world (folder name + its display name) and how many there are. */
+private class Worlds(val count: Int, val last: String?, val title: String? = null, val playedAt: Long = 0L)
 
 private fun readWorlds(mc: Minecraft): Worlds = runCatching {
     val dirs = java.io.File(mc.gameDirectory, "saves").listFiles { f -> f.isDirectory && java.io.File(f, "level.dat").exists() }
@@ -161,6 +161,15 @@ fun VesperMenu(actions: MenuActions, mc: Minecraft) {
         }
     }
 
+    // first launch: one hint where every mod's settings live (replaces OneConfig's "open OneConfig" toast)
+    LaunchedEffect(Unit) {
+        if (!dev.toprak.vesper.vconfig.OcHooks.firstLaunchHint) return@LaunchedEffect
+        while (mc.overlay != null) withFrameNanos { }
+        delay((1400 * slow).toLong())
+        dev.toprak.vesper.vconfig.OcHooks.firstLaunchHint = false
+        VesperToasts.show("Mod settings", "Press ${dev.toprak.vesper.vconfig.OcHooks.keyName()} or open Mods for every mod's settings and the HUD editor.", VesperToasts.Kind.INFO, 9000)
+    }
+
     // Pointer-driven parallax for the decorative layers only (interactive items never move under the cursor).
     var pointer by remember { mutableStateOf(Offset.Zero) }
     var pointerPx by remember { mutableStateOf<Offset?>(null) }
@@ -176,7 +185,19 @@ fun VesperMenu(actions: MenuActions, mc: Minecraft) {
     var rootFocused by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { runCatching { rootFocus.requestFocus() } }
 
-    val worlds = remember { readWorlds(mc) }
+    var worlds by remember { mutableStateOf(readWorlds(mc)) }
+    // the folder scan above is instant; the world's own name (level.dat, may differ from the folder after a rename
+    // or for non-ASCII names) and its last-played time arrive from the game's summary loader a moment later
+    LaunchedEffect(Unit) {
+        if (worlds.last == null) return@LaunchedEffect
+        runCatching {
+            val src = mc.levelSource
+            src.loadLevelSummaries(src.findLevelCandidates()).thenAcceptAsync({ list ->
+                val s = list.maxByOrNull { it.lastPlayed } ?: return@thenAcceptAsync
+                worlds = Worlds(list.size, s.levelId, dev.toprak.vesper.ui.kit.plain(s.levelName).ifBlank { s.levelId }, s.lastPlayed)
+            }, mc)
+        }.onFailure { Vesper.log.debug("menu: world summaries unavailable: {}", it.toString()) }
+    }
     val serverCount = remember { readServerCount(mc) }
     // Singleplayer when there is a world to continue, otherwise Multiplayer (quick join to the network)
     var mode by remember { mutableStateOf(if (worlds.last != null) Mode.WORLDS else Mode.NETWORK) }
@@ -234,14 +255,18 @@ fun VesperMenu(actions: MenuActions, mc: Minecraft) {
             with(density) {
                 val bottom = cardBottom.toDp()
                 // a figure in the scene, not a poster: a bit over half the screen at most
-                val h = minOf(bottom - band - (if (compact) 8.dp else 24.dp), maxHeight * 0.56f)
+                val left = if (leftRight > 0f) leftRight.toDp() else edge
+                val right = cardLeft.toDp()
+                // never wider than the free span between the two cards (it shrinks to fit, or steps out). 0.5.2 forced the
+                // full size into the span with coerceIn: when the music card was showing in a small window (or for a
+                // frame while the cards were first measured) the range was empty, the throw discarded the menu scene,
+                // and three in a row closed the menu for the session ("The UI hit a rendering error")
+                val span = right - left - S.md * 2
+                val h = minOf(bottom - band - (if (compact) 8.dp else 24.dp), maxHeight * 0.56f, span / 0.62f)
                 val top = bottom - h
                 if (h > 160.dp) {
                     val w = h * 0.62f
-                    val left = if (leftRight > 0f) leftRight.toDp() else edge
-                    val right = cardLeft.toDp()
-                    // centre of the free span between the two cards; never under either of them
-                    val cx = ((left + right) / 2).coerceIn(left + w / 2 + S.md, right - w / 2 - S.md)
+                    val cx = (left + right) / 2
                     // the cursor is read inside the hero's frame loop: a mouse move never recomposes the menu
                     PlayerHero(mc, { pointerPx }, p(2), reduced,
                         Modifier.offset(x = cx - w / 2, y = top).size(w, h))
@@ -271,7 +296,9 @@ fun VesperMenu(actions: MenuActions, mc: Minecraft) {
 
         // Toasts live bottom-right, stacked on top of the play card they relate to (STYLE-NOTES §9).
         if (cardTop > 0f) {
-            val lift = with(density) { (constraints.maxHeight - cardTop).toDp() } + S.md
+            // cardTop is from the last layout: right after the window shrinks it can lie below the new bottom edge, and a
+            // negative padding throws (0.5.2 discarded the whole menu scene on every window shrink)
+            val lift = (with(density) { (constraints.maxHeight - cardTop).toDp() } + S.md).coerceAtLeast(0.dp)
             ToastHost(
                 cardW,
                 // toasts belong to the shell: they arrive with the top band, never ahead of the entrance
@@ -482,8 +509,9 @@ private fun PlayCard(
             if (showNet < 0.99f) Box(Modifier.graphicsLayer { alpha = 1f - showNet; translationX = showNet * -12.dp.toPx() }) {
                 Summary(
                     tile = { McItemIcon(Items.GRASS_BLOCK, Modifier, if (compact) 28.dp else 34.dp, 1f) },
-                    title = worlds.last?.let { ChatFormatting.stripFormatting(it) ?: it } ?: "Singleplayer",
+                    title = worlds.title ?: worlds.last?.let { ChatFormatting.stripFormatting(it) ?: it } ?: "Singleplayer",
                     line = when {
+                        worlds.last != null && worlds.playedAt > 0L -> "Last played · ${dev.toprak.vesper.ui.kit.relativeTime(worlds.playedAt).replaceFirstChar { it.lowercase() }}"
                         worlds.last != null -> "Last played"
                         else -> "No worlds yet"
                     },
@@ -611,7 +639,8 @@ internal fun PrimaryButton(label: String, onClick: () -> Unit, compact: Boolean,
             // the blue glow grows with hover (tokens: shadow.button -> button-hover)
             .then(if (Perf.noShadow) Modifier else Modifier.dropShadow(shape, Shadow(radius = (6 + 4 * lit).dp, color = C.accentGlow.copy(alpha = C.accentGlow.alpha * (0.35f + 0.35f * lit)), offset = DpOffset(0.dp, 2.dp))))
             .background(Brush.verticalGradient(0f to lerpColor(C.accentHover, Color.White, 0.12f * lit), 1f to lerpColor(C.accent, C.accentHover, lit)), shape)
-            .border(if (focused) 2.dp else 1.dp, if (focused) C.focus else Color.White.copy(alpha = 0.16f), shape)
+            .focusHalo(shape, focused)
+            .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.16f), shape)
             .clip(shape)
             .clickable(interactionSource = source, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -655,8 +684,18 @@ internal fun Footer(modifier: Modifier, p: Float) {
     Row(modifier.graphicsLayer { alpha = p }, verticalAlignment = Alignment.CenterVertically) {
         StarMark(C.textMuted, 9.dp)
         Spacer(Modifier.width(6.dp))
-        BasicText("Vesper ${Vesper.version()}  ·  Fabric 1.21.11", style = textStyle(11.5.sp, C.textMuted, FontWeight.Medium, 0.02f))
+        BasicText("Vesper ${Vesper.version()}  ·  Minecraft 1.21.11 (Fabric)", style = textStyle(11.5.sp, C.textMuted, FontWeight.Medium, 0.02f))
     }
+}
+
+/**
+ * Keyboard/controller focus on a filled blue button: a ring 3 dp OUTSIDE the button. A blue focus border on a blue
+ * button (0.5.2) was invisible, so arrow-key players couldn't tell that Continue or Resume was selected.
+ */
+internal fun Modifier.focusHalo(shape: Shape, focused: Boolean): Modifier = if (!focused) this else this.drawBehind {
+    val g = 3.dp.toPx(); val w = 2.dp.toPx()
+    val outline = shape.createOutline(androidx.compose.ui.geometry.Size(size.width + 2 * g, size.height + 2 * g), layoutDirection, this)
+    translate(-g, -g) { drawOutline(outline, C.focus, style = androidx.compose.ui.graphics.drawscope.Stroke(w)) }
 }
 
 /** Measures its content freely but takes no space, centred on the parent's top (hover labels). */

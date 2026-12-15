@@ -33,6 +33,7 @@ interface PauseActions {
     val quitLabel: String
     fun quit()
     fun classic()
+    fun modSettings()
 }
 
 /**
@@ -57,11 +58,10 @@ class VesperPauseScreen : ComposeScreen(RenderMode.ON_DEMAND, VesperOptions) {
             AdvancementsScreen(conn.advancements, this@VesperPauseScreen)
         }
         override fun statistics() = go { StatsScreen(this@VesperPauseScreen, client.player!!.stats) }
+        // the pause menu has its own "Mod settings" tile (VesperConfig): "Mods" is only Mod Menu's list
         override val hasMods: Boolean = FabricLoader.getInstance().isModLoaded("modmenu")
-        override fun mods() = go {
-            Class.forName("com.terraformersmc.modmenu.gui.ModsScreen").getConstructor(Screen::class.java)
-                .newInstance(this@VesperPauseScreen) as Screen
-        }
+        override fun mods() = go { dev.toprak.vesper.ui.modsScreen(this@VesperPauseScreen) }
+        override fun modSettings() = go { dev.toprak.vesper.vconfig.VcScreen(parent = this@VesperPauseScreen) }
         override val canOpenToLan: Boolean
             get() = client.hasSingleplayerServer() && client.singleplayerServer?.isPublished == false
         override fun openToLan() = go { ShareToLanScreen(this@VesperPauseScreen) }
@@ -111,6 +111,9 @@ class VesperPauseScreen : ComposeScreen(RenderMode.ON_DEMAND, VesperOptions) {
         userClosed = false
     }
 
+    /** Another screen is opened on top on purpose (VesperConfig by its key): not a failed open. */
+    fun navigatingAway() { userClosed = true }
+
     /** Pauses a singleplayer game, exactly like the vanilla Game Menu. */
     override fun isPauseScreen(): Boolean = true
 
@@ -139,10 +142,7 @@ class VesperPauseScreen : ComposeScreen(RenderMode.ON_DEMAND, VesperOptions) {
 
     override fun extractBeneathBlur(ctx: GuiGraphics): Boolean = false
 
-    override fun densityScale(): Float {
-        val h = client.window.height.coerceAtLeast(1)
-        return (h / 720f).coerceIn(0.9f, 2.5f)
-    }
+    override fun densityScale(): Float = dev.toprak.vesper.ui.VesperDensity.of(client)
 
     override val drawsControllerFocusRing: Boolean get() = false
 }

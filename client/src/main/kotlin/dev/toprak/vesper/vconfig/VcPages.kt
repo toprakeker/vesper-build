@@ -173,18 +173,20 @@ internal fun ProfilesPage(st: VcState) {
                         Spacer(Modifier.weight(1f))
                     } else {
                         Column(Modifier.weight(1f)) {
-                            BasicText(name, style = textStyle(T.body, C.text, if (isActive) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1)
+                            // OneConfig's default profile is stored under an empty name: a fresh install showed a blank row
+                            BasicText(name.ifBlank { "Default" }, style = textStyle(T.body, C.text, if (isActive) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (isActive) BasicText("Active", style = textStyle(T.caption, C.ok, FontWeight.Medium))
                         }
                     }
                     if (!isActive) VcButton("Switch to") {
-                        if (safe("switch profiles") { Oc.flush(); ConfigManager.openProfile(name) }) st.say("Switched to “$name”")
+                        if (safe("switch profiles") { Oc.flush(); ConfigManager.openProfile(name) }) st.say("Switched to “${name.ifBlank { "Default" }}”")
                         refresh(); st.reloadMods()
                     }
                     IconTap(VcIcons.pencil, "Rename") { renaming = name }
                     IconTap(VcIcons.copy, "Duplicate") {
-                        var n = "$name copy"; var k = 2
-                        while (n in profiles) n = "$name copy ${k++}"
+                        val base = name.ifBlank { "Default" }
+                        var n = "$base copy"; var k = 2
+                        while (n in profiles) n = "$base copy ${k++}"
                         if (safe("duplicate the profile") { ConfigManager.cloneProfile(name, n) }) st.say("Duplicated as “$n”")
                         refresh()
                     }

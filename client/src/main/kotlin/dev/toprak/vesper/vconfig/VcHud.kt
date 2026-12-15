@@ -268,7 +268,7 @@ class VcHudScreen : ComposeScreen(RenderMode.ON_DEMAND, VesperOptions) {
     // no captured-world backdrop: the live game frame (with its HUD) must show through
     override fun wantsBackdrop(): Boolean = false
     override fun renderBackground(g: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {} // the HUD must stay visible
-    override fun densityScale(): Float = (client.window.height.coerceAtLeast(1) / 720f).coerceIn(0.85f, 2.5f)
+    override fun densityScale(): Float = dev.toprak.vesper.ui.VesperDensity.of(client, 0.85f)
     override val drawsControllerFocusRing: Boolean get() = false
 
     /** Moves [h]'s frame to (gx, gy) in GUI units (editor, keys and the test harness). */

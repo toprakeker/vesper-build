@@ -59,6 +59,7 @@ import dev.toprak.vesper.ui.Icons
 import dev.toprak.vesper.ui.LineIcon
 import dev.toprak.vesper.ui.StarMark
 import dev.toprak.vesper.ui.lerpColor
+import dev.toprak.vesper.ui.kit.scrollThumb
 import dev.toprak.vesper.ui.textStyle
 import kotlinx.coroutines.delay
 import net.minecraft.client.Minecraft
@@ -78,8 +79,9 @@ internal fun VcRoot(screen: VcScreen, st: VcState) {
     screen.appear = appear.value
     val p = appear.value
     BoxWithConstraints(Modifier.fillMaxSize().background(C.bgDeep.copy(alpha = 0.45f * p)), contentAlignment = Alignment.Center) {
-        val w: Dp = minOf(1120.dp, maxWidth - 64.dp)
-        val h: Dp = minOf(680.dp, maxHeight - 56.dp)
+        // never negative (a very small window): a negative size throws inside Compose
+        val w: Dp = minOf(1120.dp, maxWidth - 64.dp).coerceAtLeast(0.dp)
+        val h: Dp = minOf(680.dp, maxHeight - 56.dp).coerceAtLeast(0.dp)
         val shape = RoundedCornerShape(20.dp)
         Row(
             Modifier.size(w, h)
@@ -89,7 +91,7 @@ internal fun VcRoot(screen: VcScreen, st: VcState) {
                 .background(C.glassStrong.copy(alpha = 0.94f), shape)
                 .border(1.dp, Brush.verticalGradient(0f to Color.White.copy(alpha = 0.22f), 0.3f to C.rim, 1f to C.rim), shape),
         ) {
-            Sidebar(screen, st)
+            Sidebar(screen, st, narrow = w < 820.dp)
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 Header(screen, st)
                 Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -110,17 +112,22 @@ private fun Modifier.cheapPanelShadow(shape: androidx.compose.ui.graphics.Shape)
 // ------------------------------------------------------------------------------------------------- sidebar
 
 @Composable
-private fun Sidebar(screen: VcScreen, st: VcState) {
+private fun Sidebar(screen: VcScreen, st: VcState, narrow: Boolean = false) {
     val mc = Minecraft.getInstance()
+    // a small window (640x480, 854x480) gets a narrower sidebar: at 212 dp it took a third of the panel and every
+    // option description wrapped into a column a few words wide
     Column(
-        Modifier.width(212.dp).fillMaxHeight().background(C.bgDeep.copy(alpha = 0.55f)).padding(horizontal = 12.dp, vertical = 18.dp),
+        Modifier.width(if (narrow) 158.dp else 212.dp).fillMaxHeight().background(C.bgDeep.copy(alpha = 0.55f))
+            .padding(horizontal = if (narrow) 8.dp else 12.dp, vertical = if (narrow) 12.dp else 18.dp),
     ) {
-        Row(Modifier.padding(start = 8.dp, bottom = 22.dp), verticalAlignment = Alignment.CenterVertically) {
-            StarMark(C.text, 16.dp)
-            Spacer(Modifier.width(10.dp))
-            BasicText("VESPER", style = textStyle(15.sp, C.text, FontWeight.SemiBold, 0.16f, family = T.display))
-            Spacer(Modifier.width(6.dp))
-            BasicText("Config", style = textStyle(15.sp, C.textMuted, FontWeight.Medium, family = T.display))
+        Row(Modifier.padding(start = if (narrow) 4.dp else 8.dp, bottom = if (narrow) 12.dp else 22.dp), verticalAlignment = Alignment.CenterVertically) {
+            StarMark(C.text, if (narrow) 14.dp else 16.dp)
+            Spacer(Modifier.width(if (narrow) 8.dp else 10.dp))
+            // one line always (the narrow sidebar wrapped it into "Con / fig")
+            val fs = if (narrow) 13.sp else 15.sp
+            BasicText("VESPER", style = textStyle(fs, C.text, FontWeight.SemiBold, if (narrow) 0.1f else 0.16f, family = T.display), maxLines = 1, softWrap = false)
+            Spacer(Modifier.width(if (narrow) 4.dp else 6.dp))
+            BasicText("Config", style = textStyle(fs, C.textMuted, FontWeight.Medium, family = T.display), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
         }
         NavItem(VcIcons.grid, "Mods", st.section == VcSection.MODS, st.mods.size.takeIf { it > 0 }?.toString()) { st.section = VcSection.MODS; st.mod = null }
         NavItem(VcIcons.move, "HUD editor", st.section == VcSection.HUD) { st.section = VcSection.HUD; st.mod = null }
@@ -147,7 +154,7 @@ private fun Sidebar(screen: VcScreen, st: VcState) {
             }
         }
         Spacer(Modifier.height(10.dp))
-        VcButton("Classic OneConfig", VcIcons.external, modifier = Modifier.fillMaxWidth()) {
+        VcButton(if (narrow) "OneConfig" else "Classic OneConfig", VcIcons.external, modifier = Modifier.fillMaxWidth()) {
             mc.schedule { screen.closeNow(); OcHooks.openClassic() }
         }
         Spacer(Modifier.height(10.dp))
@@ -240,7 +247,7 @@ private fun Content(st: VcState) {
     val key = Triple(st.section, st.mod?.id, st.path.size)
     AnimatedContent(key, transitionSpec = { fadeIn(tween(140)) togetherWith fadeOut(tween(90)) }, label = "vc-page") { k ->
         val scroll = remember(k) { ScrollState(0) }
-        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 24.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Column(Modifier.fillMaxSize().scrollThumb(scroll).verticalScroll(scroll).padding(horizontal = 24.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             val mod = st.mod
             when {
                 mod != null -> ModPage(st, mod)
@@ -313,7 +320,8 @@ private fun ModsPage(st: VcState) {
     }
     if (list.isNotEmpty()) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val cols = maxOf(2, (maxWidth / 270.dp).toInt())
+            // one column when two would leave a card too narrow for its name (small windows: "Actio…", "Boss…")
+            val cols = (maxWidth / 270.dp).toInt().coerceAtLeast(1)
             val cw = (maxWidth - 12.dp * (cols - 1)) / cols
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 list.forEach { e -> ModCard(st, e, cw) }
