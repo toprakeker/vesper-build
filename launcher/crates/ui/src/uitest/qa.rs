@@ -538,7 +538,13 @@ pub fn run(ui: &Ui) {
         ui.wait("presets", 15.0, |u| !u.l().get_presets_loading());
         ui.click("Skip");
     }
-    ui.wait("preparing", 10.0, |u| u.l().get_busy());
+    // A release build without the slow network fails Play (no game files on the mock) faster than
+    // a poll can see it prepare: only the slow run waits for the busy state.
+    if slow {
+        ui.wait("preparing", 10.0, |u| u.l().get_busy());
+    } else {
+        ui.pump(1500);
+    }
     ui.snap("q23-play-preparing");
     // Only the slow run is slow enough to cancel; elsewhere the mock's missing game files end Play.
     if slow && ui.l().get_busy_cancellable() {
