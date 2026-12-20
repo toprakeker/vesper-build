@@ -55,7 +55,7 @@ fn go(ui: &Ui, p: i32) {
 fn busy_on(ui: &Ui) {
     crate::app::set_busy(&ui.app, "Starting Minecraft", "Waiting for the game window", 0.99, false);
     ui.l().set_game_running(true);
-    ui.l().set_game_status(ui.tr("Minecraft is starting").as_str().into());
+    ui.l().set_game_status(crate::i18n::t("Minecraft is starting", "Minecraft açılıyor").into());
     ui.app.set_launching(true);
     ui.app.set_launch_progress(0.99);
     ui.pump(400);
@@ -151,7 +151,8 @@ fn task_pill_at(ui: &Ui, tag: &str) {
         let t = ui.tree();
         if let Some((ci, cr)) = card_clear(ui, &t, &format!("{tag}/{name} running")) {
             let cy = cr.y + cr.h / 2.0;
-            let running = ui.tr("Minecraft is running");
+            // Whatever the launcher set (its own language), e.g. "Minecraft is running".
+            let running = ui.l().get_game_status().to_string();
             let text = t.nodes.iter().enumerate().find(|(i, n)| probe::is_ancestor(&t, ci, *i) && matches!(&n.kind, Kind::Text(x) if x.text == running));
             match text {
                 Some((_, n)) => {

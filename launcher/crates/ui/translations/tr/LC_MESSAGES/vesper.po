@@ -22,9 +22,6 @@ msgstr "Hesabı kaldır"
 msgid "Accounts"
 msgstr "Hesaplar"
 
-msgid "Sign in with your Microsoft account, or use the account from the Modrinth App."
-msgstr "Microsoft hesabınla giriş yap ya da Modrinth App'teki hesabı kullan."
-
 msgid "Sign in with the Microsoft account you play Minecraft with."
 msgstr "Minecraft oynadığın Microsoft hesabıyla giriş yap."
 
@@ -67,9 +64,6 @@ msgstr "Henüz hesap yok. Microsoft hesabını aşağıdan ekle."
 msgid "Add Microsoft account"
 msgstr "Microsoft hesabı ekle"
 
-msgid "Use the account from the Modrinth App"
-msgstr "Modrinth App'teki hesabı kullan"
-
 msgid "Microsoft sign-in is not configured in this build"
 msgstr "Bu sürümde Microsoft girişi ayarlı değil"
 
@@ -99,9 +93,6 @@ msgstr "Giriş açık kalır"
 
 msgid "The sign-in is kept in the system's secure store and renewed silently before you play."
 msgstr "Giriş sistemin güvenli deposunda saklanır ve oynamadan önce sessizce yenilenir."
-
-msgid "The Modrinth App account is read only: Vesper never changes it, and opens the Modrinth App minimised for a few seconds when its login runs out."
-msgstr "Modrinth App hesabı yalnızca okunur: Vesper onu hiç değiştirmez, girişi bitince Modrinth App'i birkaç saniyeliğine küçültülmüş açar."
 
 msgid "Sign in with Microsoft"
 msgstr "Microsoft ile giriş yap"
@@ -328,6 +319,9 @@ msgstr "Henüz günlük yok. Oyunu başlat, çıktısı burada görünür."
 msgid "No log line matches \"{}\"."
 msgstr "\"{}\" ile eşleşen günlük satırı yok."
 
+msgid "Jump to latest"
+msgstr "En yeniye git"
+
 msgid "Worlds"
 msgstr "Dünyalar"
 
@@ -387,9 +381,6 @@ msgstr "Kapat"
 
 msgid "Log"
 msgstr "Günlük"
-
-msgid "Jump to latest"
-msgstr "En yeniye git"
 
 msgid "Stop the game"
 msgstr "Oyunu durdur"
@@ -721,29 +712,14 @@ msgstr "Girişin yenilenmesi gerekiyor"
 msgid "Manage accounts"
 msgstr "Hesapları yönet"
 
-msgid "Refresh the login automatically"
-msgstr "Girişi otomatik yenile"
-
-msgid "Microsoft accounts renew silently before Play. For the Modrinth App account, Vesper starts the Modrinth App minimised for a few seconds, then closes it."
-msgstr "Microsoft hesapları Oyna'dan önce sessizce yenilenir. Modrinth App hesabı için Vesper Modrinth App'i birkaç saniyeliğine küçültülmüş açar, sonra kapatır."
-
-msgid "Microsoft accounts renew silently before Play."
-msgstr "Microsoft hesapları Oyna'dan önce sessizce yenilenir."
-
-msgid "Auto refresh"
-msgstr "Otomatik yenile"
-
 msgid "Microsoft sign-in"
 msgstr "Microsoft girişi"
 
 msgid "Where sign-ins are kept"
 msgstr "Girişler nerede saklanır"
 
-msgid "{}. Tokens stay on this computer and never go into settings files or logs. The Modrinth App account is only read, never changed."
-msgstr "{}. Anahtarlar bu bilgisayarda kalır, ayar dosyalarına ya da günlüklere hiç yazılmaz. Modrinth App hesabı yalnızca okunur, hiç değiştirilmez."
-
-msgid "Modrinth App"
-msgstr "Modrinth App"
+msgid "{}. Tokens stay on this computer and never go into settings files or logs. Microsoft sign-ins renew silently before Play."
+msgstr "{}. Anahtarlar bu bilgisayarda kalır, ayar dosyalarına ya da günlüklere hiç yazılmaz. Microsoft girişleri Oyna'dan önce sessizce yenilenir."
 
 msgid "Vesper downloads the Java version each Minecraft version asks for (Java 21 for 1.21.11) from Mojang. Installed runtimes:"
 msgstr "Vesper, her Minecraft sürümünün istediği Java'yı (1.21.11 için Java 21) Mojang'dan indirir. Kurulu Java'lar:"
