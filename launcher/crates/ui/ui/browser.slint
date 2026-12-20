@@ -74,7 +74,7 @@ export component BrowserModal inherits Modal {
                 Text { text: @tr("From Modrinth, filtered for {}", root.instance-label); font-size: 13px * root.s; color: Theme.text-muted; }
             }
             // On the title's line, not the middle of title + subtitle.
-            VerticalLayout { alignment: start; GhostButton { s: root.s; icon: Icons.x; accessible-label: @tr("Close"); clicked => { Launcher.browser-open = false; } } }
+            VerticalLayout { alignment: start; padding-top: 3px * root.s; GhostButton { s: root.s; icon: Icons.x; accessible-label: @tr("Close"); clicked => { Launcher.browser-open = false; } } }
         }
         HorizontalLayout {
             spacing: 10px * root.s;

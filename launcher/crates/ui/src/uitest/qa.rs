@@ -426,6 +426,7 @@ pub fn run(ui: &Ui) {
     ui.pump(1200);
     section(ui, "Updates", 5);
     ui.pump(400);
+    ui.wait("update re-check", 15.0, |u| !u.l().get_update_status().contains('…'));
     ui.snap("q15-update-status-after-language-switch");
     let after_lang = ui.l().get_update_status().to_string();
     if !before_lang.is_empty() && before_lang == after_lang {

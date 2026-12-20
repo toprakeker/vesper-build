@@ -439,6 +439,8 @@ fn settings_changed(app: &AppWindow, shared: &Shared) {
         shared.borrow_mut().presets.clear();
         // Rust-made texts (Settings > Updates) in the new language.
         if s.check_updates || !app.global::<Launcher>().get_update_status().is_empty() {
+            // Right away in the new language; the quiet re-check fills in the result.
+            app.global::<Launcher>().set_update_status(ss(t("Checking for updates…", "Güncellemeler denetleniyor…")));
             check_launcher_update(app, shared, true);
         }
     }
