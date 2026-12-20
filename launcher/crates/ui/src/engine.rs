@@ -1,4 +1,4 @@
-//! Everything Play needs, without UI: account (Microsoft sign-in or the Modrinth App), the default
+//! Everything Play needs, without UI: the account (Vesper's Microsoft sign-in), the default
 //! content template, game install and the launch command. Used by the window and by the headless
 //! CLI mode (`--create-instance ... --launch`).
 
@@ -8,9 +8,8 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, OnceLock};
 use vesper_auth::accounts::{self, LaunchStep, Registry};
 use vesper_auth::msa::{self, Endpoints, Msa, MsaError, http::UreqTransport};
-use vesper_auth::refresh::{self, ModrinthApp, Stage};
+use vesper_auth::Account;
 use vesper_auth::store::SecretStore;
-use vesper_auth::{Account, AccountSource, ModrinthAppSource};
 use vesper_core::download::Progress;
 use vesper_core::http::UreqHttp;
 use vesper_core::install::{Installer, Loader, Prepared, Step};
@@ -229,8 +228,8 @@ pub fn msa_message(e: &MsaError) -> String {
     format!("{}. {}", m.title, m.body)
 }
 
-/// The account Play uses (Accounts page selection): a Microsoft account (silent refresh when the
-/// token has < 10 min left) or the Modrinth App account. `on` gets progress lines for the UI.
+/// The account Play uses (Accounts page selection): a Microsoft account, silently refreshed when the
+/// token has < 10 min left. `on` gets progress lines for the UI.
 pub fn account_for_play(engine: &Engine, on: &dyn Fn(String)) -> Result<Account, String> {
     let root = &engine.dirs.root;
     let reg = Registry::load(root);
@@ -247,60 +246,7 @@ pub fn account_for_play(engine: &Engine, on: &dyn Fn(String)) -> Result<Account,
             })
             .map_err(|err| msa_message(&err))
         }
-        Some(_) => modrinth_for_play(engine.settings.auto_refresh_login, &|stage| {
-            on(match stage {
-                Stage::ClosingRunningApp => crate::i18n::t("Restarting the Modrinth App to renew your login", "Girişi yenilemek için Modrinth App yeniden başlatılıyor").to_string(),
-                Stage::StartingApp => crate::i18n::t("Opening the Modrinth App minimised to renew your login", "Girişi yenilemek için Modrinth App küçültülmüş açılıyor").to_string(),
-                Stage::Waiting { waited_secs } => crate::tf!("Waiting for the Modrinth App to renew the login ({} s)", "Modrinth App'in girişi yenilemesi bekleniyor ({} sn)", waited_secs),
-                Stage::ClosingApp => crate::i18n::t("Login renewed, closing the Modrinth App", "Giriş yenilendi, Modrinth App kapatılıyor").to_string(),
-            })
-        }),
-        None => Err(crate::i18n::t("No account is selected. Add one on the Accounts page.", "Seçili hesap yok. Hesaplar sayfasından bir hesap ekle.").into()),
-    }
-}
-
-/// Reads the Modrinth App login; refreshes it through the Modrinth App when needed and allowed.
-pub fn modrinth_for_play(auto_refresh: bool, on: &dyn Fn(Stage)) -> Result<Account, String> {
-    let src = ModrinthAppSource::discover().map_err(|e| e.to_string())?;
-    let acc = src.active_account().map_err(|e| e.to_string())?;
-    let now = vesper_core::now_unix();
-    match acc {
-        Some(a) if !refresh::needs_refresh(&a, now) => Ok(a),
-        Some(a) if !auto_refresh => {
-            if a.freshness(now).can_launch() {
-                Ok(a)
-            } else {
-                Err(crate::i18n::t(
-                    "Your login has run out. Turn on automatic refresh in Settings or open the Modrinth App once.",
-                    "Girişin süresi doldu. Ayarlar'da otomatik yenilemeyi aç ya da Modrinth App'i bir kez aç.",
-                )
-                .into())
-            }
-        }
-        Some(a) => {
-            let app = ModrinthApp::discover().ok_or_else(|| {
-                crate::i18n::t(
-                    "The Modrinth App is not installed, so the login cannot be refreshed.",
-                    "Modrinth App kurulu değil, giriş yenilenemiyor.",
-                )
-                .to_string()
-            })?;
-            match refresh::refresh_with(&src, &app, &vesper_core::now_unix, std::time::Duration::from_secs(60), std::time::Duration::from_secs(1), on) {
-                Ok(fresh) => Ok(fresh),
-                // Still usable for a little while: play, but say so.
-                Err(_) if a.freshness(vesper_core::now_unix()).can_launch() => Ok(a),
-                Err(e) => Err(crate::tf!(
-                    "Could not refresh the login ({}). Open the Modrinth App, check you are signed in, then press Play again.",
-                    "Giriş yenilenemedi ({}). Modrinth App'i açıp giriş yaptığını kontrol et, sonra tekrar Oyna'ya bas.",
-                    e
-                )),
-            }
-        }
-        None => Err(crate::i18n::t(
-            "No Minecraft account is selected in the Modrinth App. Sign in there once.",
-            "Modrinth App'te seçili Minecraft hesabı yok. Orada bir kez giriş yap.",
-        )
-        .into()),
+        _ => Err(crate::i18n::t("No account is selected. Add one on the Accounts page.", "Seçili hesap yok. Hesaplar sayfasından bir hesap ekle.").into()),
     }
 }
 

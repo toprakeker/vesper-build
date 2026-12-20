@@ -98,6 +98,10 @@ pub fn install(app: &AppWindow) {
             E::Focused(focused) => {
                 if let Some(app) = weak.upgrade() {
                     app.set_window_active(*focused);
+                    if *focused {
+                        // Fallback for missed folder events: look at the mods folders again.
+                        crate::watch::on_focus(&app);
+                    }
                 }
             }
             _ => {}

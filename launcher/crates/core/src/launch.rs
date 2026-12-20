@@ -14,7 +14,7 @@ use std::process::Command;
 
 const TOKEN_PLACEHOLDER: &str = "${auth_access_token}";
 
-/// The account the game runs as. Built by the auth crate from the Modrinth App account.
+/// The account the game runs as. Built by the auth crate from a Microsoft sign-in.
 #[derive(Debug)]
 pub struct LaunchAuth {
     pub username: String,

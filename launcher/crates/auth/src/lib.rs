@@ -1,24 +1,20 @@
-//! Account access for Vesper. Two sources:
+//! Account access for Vesper: Vesper's own Microsoft device-code sign-in with its own Entra app id
+//! ([`msa`], [`accounts`], [`store`]; docs/LOGIN-MSA.md). Refresh and Minecraft tokens live in the OS
+//! secure store, the account list (public data only) in `accounts.json`.
 //!
-//! - **Microsoft** ([`msa`], [`accounts`], [`store`]): Vesper's own device-code sign-in with its own
-//!   Entra app id (docs/LOGIN-MSA.md). Refresh and Minecraft tokens live in the OS secure store,
-//!   the account list (public data only) in `accounts.json`.
-//! - **Modrinth App** ([`ModrinthAppSource`], [`refresh`]): the account signed in there, strictly
-//!   read-only (docs/LOGIN-DECISION.md).
+//! The old read-only Modrinth App login (its `app.db` token, "start the Modrinth App minimised to
+//! refresh") is gone since Mojang approved Vesper's app; old `accounts.json` entries for it are
+//! dropped on load ([`accounts::Registry::load`]).
 //!
 //! Rules this crate keeps:
-//! - never writes to the Modrinth database and never uses its refresh token or Xbox device key;
 //! - never uses another launcher's Microsoft client id;
 //! - tokens live only in [`vesper_core::secret::AccessToken`], which redacts itself.
 
 pub mod accounts;
 mod jwt;
-mod modrinth;
 pub mod msa;
-pub mod refresh;
 pub mod store;
 
-pub use modrinth::ModrinthAppSource;
 pub use vesper_core::secret::AccessToken;
 
 use vesper_core::launch::LaunchAuth;
@@ -28,33 +24,13 @@ pub const MIN_LAUNCH_SECS: i64 = 10 * 60;
 /// Warn on the home screen below this much lifetime.
 pub const WARN_SECS: i64 = 2 * 60 * 60;
 
-#[derive(Debug, thiserror::Error)]
-pub enum AuthError {
-    #[error("Modrinth App database not found (looked in: {0})")]
-    NotFound(String),
-    #[error("could not read the Modrinth App database: {0}")]
-    Sqlite(String),
-    #[error("Modrinth App database layout changed ({0}); Vesper needs an update")]
-    SchemaChanged(String),
-    #[error("could not copy the database for reading: {0}")]
-    Io(String),
-}
-
-/// Somewhere a signed-in Minecraft account can be read from.
-pub trait AccountSource {
-    /// Human name for UI text, e.g. "Modrinth App".
-    fn name(&self) -> &'static str;
-    /// The selected account, or `None` when nobody is signed in there.
-    fn active_account(&self) -> Result<Option<Account>, AuthError>;
-}
-
 /// A Minecraft account ready to launch with. `Debug` is safe: the token redacts itself.
 #[derive(Debug)]
 pub struct Account {
     pub uuid: String,
     pub username: String,
     pub xuid: Option<String>,
-    /// Unix seconds; the earlier of the source's own expiry and the token's `exp` claim.
+    /// Unix seconds the Minecraft token runs out (its `exp` claim when it has one).
     pub expires_at: i64,
     /// Unix seconds, from the token's `iat` claim (when it was last refreshed).
     pub issued_at: Option<i64>,
@@ -67,7 +43,7 @@ pub enum Freshness {
     Fresh { remaining_secs: i64 },
     /// Launchable, but expires within [`WARN_SECS`].
     ExpiringSoon { remaining_secs: i64 },
-    /// Expired or under [`MIN_LAUNCH_SECS`]: open the Modrinth App to refresh.
+    /// Expired or under [`MIN_LAUNCH_SECS`]: needs a refresh first.
     Expired,
 }
 

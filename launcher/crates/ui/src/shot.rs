@@ -97,16 +97,13 @@ fn demo_head(hair: [u8; 3], skin: [u8; 3], eyes: [u8; 3]) -> slint::Image {
 fn account_rows(configured: bool) -> Vec<AccountRow> {
     let steve = demo_head([52, 34, 24], [196, 146, 112], [40, 70, 160]);
     let alt = demo_head([210, 180, 90], [230, 190, 160], [60, 120, 60]);
-    let mut rows = vec![
-        AccountRow { id: ss("u1"), name: ss("Steve"), initial: ss("S"), detail: ss("Microsoft account"), source: 0, active: true, needs_sign_in: false, head: steve, has_head: true },
-        AccountRow { id: ss("u2"), name: ss("VesperAlt"), initial: ss("V"), detail: ss("Microsoft account"), source: 0, active: false, needs_sign_in: true, head: alt, has_head: true },
-        AccountRow { id: ss("modrinth"), name: ss("Steve"), initial: ss("S"), detail: ss("From the Modrinth App"), source: 1, active: false, needs_sign_in: false, head: Default::default(), has_head: false },
-    ];
     if !configured {
-        rows.retain(|r| r.source == 1);
-        rows[0].active = true;
+        return Vec::new();
     }
-    rows
+    vec![
+        AccountRow { id: ss("u1"), name: ss("Steve"), initial: ss("S"), detail: ss("Microsoft account"), active: true, needs_sign_in: false, head: steve, has_head: true },
+        AccountRow { id: ss("u2"), name: ss("VesperAlt"), initial: ss("V"), detail: ss("Microsoft account"), active: false, needs_sign_in: true, head: alt, has_head: true },
+    ]
 }
 
 fn accounts_demo(a: &AppWindow, configured: bool) {
@@ -123,10 +120,10 @@ fn accounts_demo(a: &AppWindow, configured: bool) {
         a.set_account_initial(ss("S"));
     } else {
         l.set_account_has_head(false);
-        l.set_account_source(ss("From the Modrinth App"));
-        l.set_msa_client_note(ss("Not configured in this build. Microsoft accounts cannot be added until Vesper's Microsoft app is approved."));
-        a.set_account_name(ss("Steve"));
-        a.set_account_initial(ss("S"));
+        l.set_account_source(ss(""));
+        l.set_msa_client_note(ss("Not configured in this build."));
+        a.set_account_name(ss("Not signed in"));
+        a.set_account_initial(ss("?"));
     }
 }
 
@@ -189,7 +186,6 @@ fn demo(app: &AppWindow) {
     l.set_system_memory_mb(32768);
     l.set_i_dir(ss(crate::breakable_path("C:\\Users\\Steve\\AppData\\Roaming\\Vesper\\instances\\Vesper\\minecraft")));
     l.set_data_dir(ss("C:\\Users\\Steve\\AppData\\Roaming\\Vesper"));
-    l.set_modrinth_app(ss("C:\\Users\\Steve\\AppData\\Local\\Modrinth App\\Modrinth App.exe"));
     l.set_runtimes(model(vec![RuntimeData { name: ss("java-runtime-delta"), detail: ss("193.4 MB · …\\java-runtime-delta\\bin\\javaw.exe") }]));
     l.set_cache_size(ss("3.2 MB"));
     l.set_update_status(ss("Up to date (0.2.0)."));

@@ -1,4 +1,4 @@
-//! Play: login (auto-refresh via the Modrinth App), first-launch picker, default content, game
+//! Play: login (silent Microsoft refresh), first-launch picker, default content, game
 //! install with progress, launch, live log, window behaviour, play time and the crash assistant.
 
 use crate::app::{self, RunningGame, Shared, post, set_busy, ss, toast};
@@ -321,8 +321,7 @@ fn wait_for_window(app: &AppWindow, pid: u32, signals: Arc<WindowSignals>, behav
                 return;
             }
             WINDOW_TIMER.with(|t| t.stop());
-            crate::app::clear_busy(&app);
-            app.global::<Launcher>().set_game_status(ss(t("Minecraft is running", "Minecraft çalışıyor")));
+            game_window_up(&app);
             match behaviour {
                 LaunchBehaviour::KeepOpen => {}
                 LaunchBehaviour::Minimise => app.window().set_minimized(true),
@@ -332,6 +331,13 @@ fn wait_for_window(app: &AppWindow, pid: u32, signals: Arc<WindowSignals>, behav
             }
         })
     });
+}
+
+/// The game window is on screen: the launch progress goes away; the task card stays and shows
+/// "Minecraft is running" with Log / Stop until the game exits.
+pub fn game_window_up(app: &AppWindow) {
+    crate::app::clear_busy(app);
+    app.global::<Launcher>().set_game_status(ss(t("Minecraft is running", "Minecraft çalışıyor")));
 }
 
 /// Moves streamed game lines into the state every 250 ms (one UI update per batch).

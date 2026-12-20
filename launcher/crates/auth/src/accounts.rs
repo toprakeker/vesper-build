@@ -16,19 +16,21 @@ use std::path::{Path, PathBuf};
 use vesper_core::secret::AccessToken;
 
 pub const FILE: &str = "accounts.json";
-/// Id of the (single) "account from the Modrinth App" entry.
-pub const MODRINTH_ID: &str = "modrinth";
+/// Id the retired "account from the Modrinth App" entry had (old files only).
+const LEGACY_MODRINTH_ID: &str = "modrinth";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Source {
     Microsoft,
+    /// The retired Modrinth App login. Only read from old files, so they still parse; such entries
+    /// are dropped by [`Registry::load`] and never written again.
     Modrinth,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Entry {
-    /// Minecraft profile id (32 hex). For the Modrinth entry: the last one seen there (may be empty).
+    /// Minecraft profile id (32 hex).
     #[serde(default)]
     pub uuid: String,
     #[serde(default)]
@@ -49,41 +51,22 @@ pub struct Entry {
 }
 
 impl Entry {
-    /// Stable id for selection: the profile uuid, or `modrinth`.
+    /// Stable id for selection: the profile uuid.
     pub fn id(&self) -> String {
         match self.source {
             Source::Microsoft => self.uuid.clone(),
-            Source::Modrinth => MODRINTH_ID.into(),
+            Source::Modrinth => LEGACY_MODRINTH_ID.into(),
         }
-    }
-
-    pub fn modrinth() -> Self {
-        Entry { uuid: String::new(), name: String::new(), xuid: None, skin_url: None, source: Source::Modrinth, needs_sign_in: false, expires_at: 0, added_at: 0 }
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Registry {
     /// Id of the account Play uses (see [`Entry::id`]).
     #[serde(default)]
     pub active: Option<String>,
     #[serde(default)]
     pub accounts: Vec<Entry>,
-}
-
-impl Default for Registry {
-    /// Before any sign-in: the Modrinth App account, as Vesper always did.
-    fn default() -> Self {
-        Registry { active: Some(MODRINTH_ID.into()), accounts: vec![Entry::modrinth()] }
-    }
-}
-
-/// Is the Modrinth App (its data or its program) on this computer? Unit tests keep the old default.
-pub fn modrinth_app_present() -> bool {
-    if cfg!(test) {
-        return true;
-    }
-    crate::ModrinthAppSource::discover().is_ok() || crate::refresh::ModrinthApp::discover().is_some()
 }
 
 pub fn normalise_uuid(u: &str) -> String {
@@ -95,21 +78,28 @@ impl Registry {
         root.join(FILE)
     }
 
-    /// The saved list. Without a saved list: the Modrinth App account when the Modrinth App is on this
-    /// computer (what Vesper always did), otherwise no account at all (a fresh user).
+    /// The saved list (empty without one: a fresh user signs in with Microsoft). Files from before
+    /// the Microsoft sign-in was approved may still hold the retired Modrinth App account: it is
+    /// dropped here and the file rewritten once ([`Registry::drop_legacy`]).
     pub fn load(root: &Path) -> Registry {
-        Self::load_with(root, modrinth_app_present())
-    }
-
-    pub fn load_with(root: &Path, modrinth_app: bool) -> Registry {
-        match std::fs::read(Self::path(root)) {
-            Ok(b) => serde_json::from_slice(&b).unwrap_or_else(|_| Self::fresh(modrinth_app)),
-            Err(_) => Self::fresh(modrinth_app),
+        let mut reg: Registry = std::fs::read(Self::path(root)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        if reg.drop_legacy() {
+            let _ = reg.save(root);
         }
+        reg
     }
 
-    fn fresh(modrinth_app: bool) -> Registry {
-        if modrinth_app { Registry::default() } else { Registry { active: None, accounts: Vec::new() } }
+    /// Removes the retired Modrinth App entry. If it was the active account, the first Microsoft
+    /// account that does not need a new sign-in plays instead (else the first one, else none:
+    /// "Sign in to play"). Returns whether anything changed.
+    pub fn drop_legacy(&mut self) -> bool {
+        let before = self.accounts.len();
+        self.accounts.retain(|e| e.source == Source::Microsoft);
+        let dangling = self.active.as_deref().is_some_and(|id| self.find(id).is_none());
+        if dangling {
+            self.active = self.accounts.iter().find(|e| !e.needs_sign_in).or(self.accounts.first()).map(|e| e.id());
+        }
+        before != self.accounts.len() || dangling
     }
 
     /// Atomic: temp file + rename.
@@ -139,14 +129,6 @@ impl Registry {
         } else {
             false
         }
-    }
-
-    /// Adds (or brings back) the Modrinth App entry and makes it active.
-    pub fn use_modrinth(&mut self) {
-        if self.find(MODRINTH_ID).is_none() {
-            self.accounts.push(Entry::modrinth());
-        }
-        self.active = Some(MODRINTH_ID.into());
     }
 
     /// Inserts or updates a Microsoft account (by uuid) and makes it active.
@@ -316,21 +298,44 @@ mod tests {
     }
 
     #[test]
-    fn default_is_the_modrinth_account() {
+    fn fresh_user_has_no_account() {
         let dir = tempfile::tempdir().unwrap();
         let r = Registry::load(dir.path());
-        assert_eq!(r.active.as_deref(), Some(MODRINTH_ID));
-        assert_eq!(r.active_entry().unwrap().source, Source::Modrinth);
-    }
-
-    #[test]
-    fn fresh_user_without_the_modrinth_app_has_no_account() {
-        let dir = tempfile::tempdir().unwrap();
-        let r = Registry::load_with(dir.path(), false);
         assert!(r.active.is_none());
         assert!(r.accounts.is_empty());
         assert!(r.active_entry().is_none());
-        assert_eq!(Registry::load_with(dir.path(), true).active.as_deref(), Some(MODRINTH_ID));
+    }
+
+    const LEGACY: &str = r#"{"active":"modrinth","accounts":[
+        {"uuid":"","name":"","source":"modrinth"},
+        {"uuid":"aaaa","name":"Steve","source":"microsoft","needs_sign_in":true,"added_at":1},
+        {"uuid":"bbbb","name":"Alex","source":"microsoft","added_at":2}]}"#;
+
+    #[test]
+    fn legacy_modrinth_entry_is_dropped_and_a_microsoft_account_plays() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(Registry::path(dir.path()), LEGACY).unwrap();
+        let r = Registry::load(dir.path());
+        assert_eq!(r.accounts.len(), 2);
+        assert!(r.accounts.iter().all(|e| e.source == Source::Microsoft));
+        // The first account that can play without a new sign-in.
+        assert_eq!(r.active.as_deref(), Some("bbbb"));
+        // Rewritten once, without the Modrinth entry.
+        let text = std::fs::read_to_string(Registry::path(dir.path())).unwrap();
+        assert!(!text.contains("modrinth"), "{text}");
+        assert_eq!(Registry::load(dir.path()), r);
+    }
+
+    #[test]
+    fn legacy_modrinth_only_means_sign_in_to_play() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(Registry::path(dir.path()), r#"{"active":"modrinth","accounts":[{"uuid":"","name":"","source":"modrinth"}]}"#).unwrap();
+        let r = Registry::load(dir.path());
+        assert!(r.accounts.is_empty());
+        assert!(r.active.is_none());
+        // A Microsoft account that was active stays active.
+        std::fs::write(Registry::path(dir.path()), LEGACY.replace(r#""active":"modrinth""#, r#""active":"aaaa""#)).unwrap();
+        assert_eq!(Registry::load(dir.path()).active.as_deref(), Some("aaaa"));
     }
 
     #[test]
@@ -340,23 +345,21 @@ mod tests {
         r.upsert_microsoft(ms("AAAA-bbbb", "Steve"));
         assert_eq!(r.active.as_deref(), Some("aaaabbbb"));
         r.upsert_microsoft(ms("cccc", "Alex"));
-        assert_eq!(r.accounts.len(), 3);
+        assert_eq!(r.accounts.len(), 2);
         assert!(r.set_active("aaaabbbb"));
         assert!(!r.set_active("nope"));
         // Re-adding keeps the first added_at and does not duplicate.
         let mut again = ms("aaaabbbb", "Steve2");
         again.added_at = 99;
         r.upsert_microsoft(again);
-        assert_eq!(r.accounts.len(), 3);
+        assert_eq!(r.accounts.len(), 2);
         assert_eq!(r.find("aaaabbbb").unwrap().added_at, 1);
         r.save(dir.path()).unwrap();
         assert_eq!(Registry::load(dir.path()), r);
         r.remove("aaaabbbb");
-        assert_eq!(r.active.as_deref(), Some(MODRINTH_ID), "first remaining account becomes active");
-        r.remove(MODRINTH_ID);
-        assert_eq!(r.active.as_deref(), Some("cccc"));
-        r.use_modrinth();
-        assert_eq!(r.active.as_deref(), Some(MODRINTH_ID));
+        assert_eq!(r.active.as_deref(), Some("cccc"), "the remaining account becomes active");
+        r.remove("cccc");
+        assert!(r.active.is_none());
         // The file never holds secrets.
         let text = std::fs::read_to_string(Registry::path(dir.path())).unwrap();
         assert!(!text.contains("token"));

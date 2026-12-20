@@ -14,6 +14,7 @@ mod play;
 mod shot;
 mod system;
 mod uitest;
+mod watch;
 mod window_frame;
 
 use slint::ComponentHandle;

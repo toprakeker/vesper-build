@@ -117,8 +117,6 @@ export global Launcher {
     in property <string> account-source;
     // An account is chosen for Play (false for a fresh user who has not signed in yet).
     in property <bool> has-account: true;
-    // The Modrinth App is on this computer: its account can be used as well.
-    in property <bool> modrinth-installed: true;
     // This build (or settings.json) has a Microsoft app id.
     in property <bool> msa-configured;
     in property <string> msa-client-note;
@@ -144,6 +142,8 @@ export global Launcher {
     in-out property <string> log-filter;
     in-out property <int> log-level: 0;
     in property <string> log-source;
+    // The log view follows new lines (off once the user scrolls up; "Jump to latest" turns it back on).
+    in-out property <bool> log-follow: true;
 
     // ---- Dialogs ---- 0 none, 1 text prompt, 2 confirm, 3 crash
     in-out property <int> dialog: 0;
@@ -176,13 +176,11 @@ export global Launcher {
     in-out property <bool> s-animations: true;
     in-out property <bool> s-reduce-motion;
     in-out property <bool> s-discord;
-    in-out property <bool> s-auto-refresh: true;
     in-out property <bool> s-open-log;
     in property <[RuntimeData]> runtimes;
     in property <string> cache-size;
     in property <string> update-status;
     in property <string> data-dir;
-    in property <string> modrinth-app;
 
     // ---- Selected instance settings ----
     in-out property <string> i-name;
@@ -269,7 +267,6 @@ export global Launcher {
     callback account-activate(string);
     callback account-remove(string);
     callback account-sign-in-again(string);
-    callback use-modrinth-account();
     // Opens the release notes (launcher releases page) in the browser.
     callback open-changelog();
     // 0 = into a new instance, 1 = settings only into the selected instance.

@@ -481,7 +481,7 @@ fn xbox_token(v: &serde_json::Value, who: &'static str) -> Result<(AccessToken, 
 pub const SESSION_SERVER: &str = "https://sessionserver.mojang.com";
 
 /// The skin URL of any profile, from the public session server (for heads of accounts whose skin
-/// Vesper has not seen yet, e.g. the Modrinth App account).
+/// Vesper has not seen yet).
 pub fn public_skin_url(http: &dyn Transport, base: &str, uuid: &str) -> Option<String> {
     use base64::Engine;
     let id = uuid.replace('-', "");

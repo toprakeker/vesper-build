@@ -34,6 +34,8 @@ slint = { version = "1.19", default-features = false, features = [
     "unstable-winit-030",
 ] }
 png = "0.17"
+# Watches the selected instance's mods/resourcepacks/shaderpacks folders (src/watch.rs).
+notify = { version = "8", default-features = false, features = ["macos_fsevent"] }
 # UI test (`vesper --ui-test`, src/uitest): walks the live item tree (geometry, clipping, text metrics,
 # focus). Pinned to the exact Slint version.
 i-slint-core = { version = "=1.19.1", default-features = false }

@@ -72,11 +72,24 @@ pub fn push_content(app: &AppWindow, st: &app::State) {
 
 /// Re-reads the instance's folders (hash lookup for new manual files), then icons.
 pub fn load_content(app: &AppWindow, shared: &Shared) {
+    load_content_with(app, shared, true);
+}
+
+/// The same without the loading skeleton: the folder watcher's refresh keeps the list on screen
+/// and swaps in the new one when it is read.
+pub fn load_content_quiet(app: &AppWindow, shared: &Shared) {
+    load_content_with(app, shared, false);
+}
+
+fn load_content_with(app: &AppWindow, shared: &Shared, skeleton: bool) {
     let st = shared.borrow();
     let Some(inst) = st.current().cloned() else { return };
     let engine = st.engine.clone();
     drop(st);
-    app.global::<Launcher>().set_content_loading(true);
+    if skeleton {
+        app.global::<Launcher>().set_content_loading(true);
+    }
+    crate::watch::watch_current(app);
     let weak = app.as_weak();
     let shared2 = crate::UiShared;
     let inst_id = inst.id.clone();
@@ -98,6 +111,7 @@ pub fn load_content(app: &AppWindow, shared: &Shared) {
                 app.global::<Launcher>().set_content_loading(false);
                 push_content(app, &st);
             }
+            crate::watch::note_own_change();
             fetch_icons_for_manifest(app, &shared2);
         },
     );
@@ -147,6 +161,7 @@ pub fn toggle(app: &AppWindow, shared: &Shared, id: &str, on: bool) {
     if let Err(e) = apply::set_enabled(&inst.dirs, &st.manifest, id, on) {
         toast(app, 1, t("Could not change it", "Değiştirilemedi"), &e.to_string());
     }
+    crate::watch::note_own_change();
     push_content(app, &st);
 }
 
@@ -159,6 +174,7 @@ pub fn remove(app: &AppWindow, shared: &Shared, id: &str) {
         Ok(orphans) => {
             st.manifest = Manifest::load(&inst.dirs.manifest_file());
             st.updates.remove(id);
+            crate::watch::note_own_change();
             push_content(app, &st);
             if !dependents.is_empty() {
                 toast(app, 1, &tf!("{} removed", "{} kaldırıldı", title), &tf!("{} needed it and may not start now.", "{} buna ihtiyaç duyuyordu, şimdi açılmayabilir.", dependents.join(", ")));
@@ -187,6 +203,7 @@ pub fn remove_orphans(app: &AppWindow, shared: &Shared, ids: Vec<String>) {
         toast(app, 1, t("Could not remove them", "Kaldırılamadı"), &e.to_string());
     }
     st.manifest = Manifest::load(&inst.dirs.manifest_file());
+    crate::watch::note_own_change();
     push_content(app, &st);
 }
 

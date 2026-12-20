@@ -388,6 +388,9 @@ msgstr "Kapat"
 msgid "Log"
 msgstr "Günlük"
 
+msgid "Jump to latest"
+msgstr "En yeniye git"
+
 msgid "Stop the game"
 msgstr "Oyunu durdur"
 

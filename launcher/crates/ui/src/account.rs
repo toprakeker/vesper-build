@@ -11,10 +11,9 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use vesper_auth::accounts::{self, MODRINTH_ID, Registry, Source};
+use vesper_auth::accounts::{self, Registry, Source};
 use vesper_auth::msa::{self, MsaError, Stage};
 use vesper_auth::store::SecretStore;
-use vesper_auth::{AccountSource, Freshness, ModrinthAppSource};
 
 /// A Microsoft sign-in in progress (the dialog is open).
 pub struct MsaSession {
@@ -49,7 +48,6 @@ pub struct RowView {
     pub uuid: String,
     pub name: String,
     pub detail: String,
-    pub source: Source,
     pub active: bool,
     pub needs_sign_in: bool,
     pub skin_url: Option<String>,
@@ -63,8 +61,6 @@ pub struct AccountsView {
     pub store_name: String,
     /// An account is chosen (it may still need attention).
     pub has_account: bool,
-    /// The Modrinth App is on this computer (its account can be used).
-    pub modrinth_app: bool,
 }
 
 /// Share of a Minecraft token's ~24 h life that is left, for the account page bar.
@@ -89,75 +85,13 @@ fn unavailable(status: String, source: String) -> AccountView {
     }
 }
 
-fn source_label(s: Source) -> String {
-    match s {
-        Source::Microsoft => t("Microsoft account", "Microsoft hesabı").into(),
-        Source::Modrinth => t("From the Modrinth App", "Modrinth App'ten").into(),
-    }
-}
-
-/// The Modrinth App account (read-only), as before: name + freshness.
-fn modrinth_view(auto_refresh: bool) -> (AccountView, Option<(String, String)>) {
-    let src_label = source_label(Source::Modrinth);
-    let source = match ModrinthAppSource::discover() {
-        Ok(s) => s,
-        Err(_) => {
-            return (
-                unavailable(
-                    t("The Modrinth App is not on this computer. Add your Microsoft account on the Accounts page.", "Modrinth App bu bilgisayarda yok. Hesaplar sayfasından Microsoft hesabını ekle.").into(),
-                    src_label,
-                ),
-                None,
-            );
-        }
-    };
-    match source.active_account() {
-        Ok(Some(acc)) => {
-            let fresh = acc.freshness(vesper_auth::now_unix());
-            let (ok, status, left, fraction) = match fresh {
-                Freshness::Fresh { remaining_secs } => (true, t("Ready to play", "Oynamaya hazır").to_string(), i18n::duration(remaining_secs), login_fraction(remaining_secs)),
-                Freshness::ExpiringSoon { remaining_secs } => (
-                    true,
-                    tf!(
-                        "Ready. Login renews in {}; Vesper refreshes it through the Modrinth App when needed.",
-                        "Hazır. Giriş {} sonra yenilenecek; gerekirse Vesper Modrinth App üzerinden yeniler.",
-                        i18n::duration(remaining_secs)
-                    ),
-                    i18n::duration(remaining_secs),
-                    login_fraction(remaining_secs),
-                ),
-                Freshness::Expired if auto_refresh => (
-                    false,
-                    t(
-                        "Login ran out. Play renews it: Vesper opens the Modrinth App minimised for a few seconds.",
-                        "Girişin süresi doldu. Oyna'ya basınca Vesper Modrinth App'i birkaç saniyeliğine küçültülmüş açıp yeniler.",
-                    )
-                    .into(),
-                    String::new(),
-                    0.0,
-                ),
-                Freshness::Expired => (
-                    false,
-                    t("Login expired. Open the Modrinth App once to refresh it, then press Play.", "Girişin süresi doldu. Modrinth App'i bir kez açıp yenile, sonra Oyna'ya bas.").into(),
-                    String::new(),
-                    0.0,
-                ),
-            };
-            let can_play = fresh.can_launch() || auto_refresh;
-            let ident = Some((acc.uuid.clone(), acc.username.clone()));
-            (AccountView { name: acc.username.clone(), initial: initial_of(&acc.username), ok, can_play, status, left, fraction, source: src_label }, ident)
-        }
-        Ok(None) => (
-            unavailable(t("The Modrinth App has no Minecraft account selected. Sign in there once, or add your Microsoft account here.", "Modrinth App'te seçili Minecraft hesabı yok. Orada bir kez giriş yap ya da Microsoft hesabını buraya ekle.").into(), src_label),
-            None,
-        ),
-        Err(e) => (unavailable(tf!("Could not read the Modrinth App account: {}", "Modrinth App hesabı okunamadı: {}", e), src_label), None),
-    }
+fn source_label() -> String {
+    t("Microsoft account", "Microsoft hesabı").into()
 }
 
 /// A Microsoft account from the list: freshness from the stored token, no network.
 fn microsoft_view(engine: &Engine, e: &accounts::Entry, configured: bool) -> AccountView {
-    let src = source_label(Source::Microsoft);
+    let src = source_label();
     let base = |ok: bool, can_play: bool, status: String, left: String, fraction: f32| AccountView {
         name: e.name.clone(),
         initial: initial_of(&e.name),
@@ -184,7 +118,7 @@ fn microsoft_view(engine: &Engine, e: &accounts::Entry, configured: bool) -> Acc
             0.0,
         )
     } else if !configured {
-        base(false, false, t("This build cannot renew Microsoft sign-ins (no Microsoft app id). Use the Modrinth App account for now.", "Bu sürüm Microsoft girişlerini yenileyemiyor (Microsoft uygulama kimliği yok). Şimdilik Modrinth App hesabını kullan.").into(), String::new(), 0.0)
+        base(false, false, t("This build cannot renew Microsoft sign-ins (no Microsoft app id). Get Vesper from its releases page.", "Bu sürüm Microsoft girişlerini yenileyemiyor (Microsoft uygulama kimliği yok). Vesper'i sürümler sayfasından indir.").into(), String::new(), 0.0)
     } else {
         base(false, false, t("Sign in again on the Accounts page.", "Hesaplar sayfasından tekrar giriş yap.").into(), String::new(), 0.0)
     }
@@ -212,39 +146,27 @@ pub fn read_accounts(engine: &Engine) -> AccountsView {
         store_name
     };
 
-    let wants_modrinth = reg.find(MODRINTH_ID).is_some();
-    let (modrinth, ident) = if wants_modrinth { modrinth_view(engine.settings.auto_refresh_login) } else { (unavailable(String::new(), String::new()), None) };
     let active_id = reg.active.clone().filter(|id| reg.find(id).is_some());
-    let mut rows = Vec::new();
-    for e in &reg.accounts {
-        let id = e.id();
-        let active = active_id.as_deref() == Some(id.as_str());
-        match e.source {
-            Source::Microsoft => rows.push(RowView {
-                id,
-                uuid: e.uuid.clone(),
-                name: e.name.clone(),
-                detail: source_label(Source::Microsoft),
-                source: Source::Microsoft,
-                active,
-                needs_sign_in: e.needs_sign_in,
-                skin_url: e.skin_url.clone(),
-            }),
-            Source::Modrinth => {
-                let (uuid, name) = ident.clone().unwrap_or_else(|| (String::new(), t("Modrinth App account", "Modrinth App hesabı").into()));
-                let detail = if ident.is_some() { source_label(Source::Modrinth) } else { t("Nobody signed in to the Modrinth App", "Modrinth App'te giriş yapılmamış").into() };
-                rows.push(RowView { id, uuid, name, detail, source: Source::Modrinth, active, needs_sign_in: false, skin_url: None });
-            }
-        }
-    }
+    let rows: Vec<RowView> = reg
+        .accounts
+        .iter()
+        .filter(|e| e.source == Source::Microsoft)
+        .map(|e| RowView {
+            id: e.id(),
+            uuid: e.uuid.clone(),
+            name: e.name.clone(),
+            detail: source_label(),
+            active: active_id.as_deref() == Some(e.id().as_str()),
+            needs_sign_in: e.needs_sign_in,
+            skin_url: e.skin_url.clone(),
+        })
+        .collect();
     let active = match active_id.as_deref().and_then(|id| reg.find(id)) {
-        Some(e) if e.source == Source::Microsoft => microsoft_view(engine, e, configured),
-        Some(_) => modrinth,
+        Some(e) => microsoft_view(engine, e, configured),
         None => unavailable(t("Sign in with your Microsoft account to play.", "Oynamak için Microsoft hesabınla giriş yap.").into(), String::new()),
     };
-    let has_account = active_id.as_deref().and_then(|id| reg.find(id)).is_some();
-    let modrinth_app = vesper_auth::accounts::modrinth_app_present();
-    AccountsView { active, rows, msa_configured: configured, client_note, store_name, has_account, modrinth_app }
+    let has_account = active_id.is_some();
+    AccountsView { active, rows, msa_configured: configured, client_note, store_name, has_account }
 }
 
 fn row_model(rows: &[RowView]) -> Vec<AccountRow> {
@@ -258,7 +180,6 @@ fn row_model(rows: &[RowView]) -> Vec<AccountRow> {
                     name: ss(&r.name),
                     initial: ss(initial_of(&r.name)),
                     detail: ss(&r.detail),
-                    source: if r.source == Source::Microsoft { 0 } else { 1 },
                     active: r.active,
                     needs_sign_in: r.needs_sign_in,
                     has_head: head.is_some(),
@@ -293,7 +214,6 @@ pub fn apply_accounts(app: &AppWindow, view: AccountsView) {
     l.set_msa_client_note(ss(view.client_note));
     l.set_msa_store(ss(view.store_name));
     l.set_has_account(view.has_account);
-    l.set_modrinth_installed(view.modrinth_app || view.rows.iter().any(|r| r.source == Source::Modrinth));
     push_heads(app, &view.rows);
     // Heads not loaded yet: fetch them (disk cache first, then Mojang's texture server).
     let missing: Vec<(String, Option<String>)> =
@@ -368,20 +288,8 @@ pub fn activate(app: &AppWindow, shared: &Shared, id: &str) {
         toast(app, 1, t("Could not switch accounts", "Hesap değiştirilemedi"), &e.to_string());
         return;
     }
-    let name = reg.find(id).map(|e| e.name.clone()).filter(|n| !n.is_empty());
-    toast(app, 0, t("Account switched", "Hesap değişti"), &match name {
-        Some(n) => tf!("Vesper plays as {} now.", "Vesper artık {} olarak oynuyor.", n),
-        None => t("Vesper plays with the Modrinth App account now.", "Vesper artık Modrinth App hesabıyla oynuyor.").into(),
-    });
-    load_account_async(app);
-}
-
-pub fn use_modrinth(app: &AppWindow, shared: &Shared) {
-    let root = shared.borrow().dirs().root.clone();
-    let mut reg = Registry::load(&root);
-    reg.use_modrinth();
-    let _ = reg.save(&root);
-    toast(app, 0, t("Using the Modrinth App account", "Modrinth App hesabı kullanılıyor"), t("Vesper reads it read-only and never changes it.", "Vesper onu yalnızca okur, hiç değiştirmez."));
+    let name = reg.find(id).map(|e| e.name.clone()).unwrap_or_default();
+    toast(app, 0, t("Account switched", "Hesap değişti"), &tf!("Vesper plays as {} now.", "Vesper artık {} olarak oynuyor.", name));
     load_account_async(app);
 }
 
@@ -390,17 +298,9 @@ pub fn ask_remove(app: &AppWindow, shared: &Shared, id: &str) {
     let root = shared.borrow().dirs().root.clone();
     let reg = Registry::load(&root);
     let Some(e) = reg.find(id) else { return };
-    let (title, body) = match e.source {
-        Source::Microsoft => (
-            tf!("Remove {}?", "{} kaldırılsın mı?", e.name),
-            t("Vesper forgets this sign-in and deletes its tokens from this computer. You can add the account again any time.", "Vesper bu girişi unutur ve anahtarlarını bu bilgisayardan siler. Hesabı istediğin zaman yeniden ekleyebilirsin.").to_string(),
-        ),
-        Source::Modrinth => (
-            t("Stop using the Modrinth App account?", "Modrinth App hesabı kullanılmasın mı?").to_string(),
-            t("Vesper stops reading it. The Modrinth App itself is not changed; bring it back with Use the account from the Modrinth App.", "Vesper onu okumayı bırakır. Modrinth App'in kendisi değişmez; Modrinth App'teki hesabı kullan ile geri getirebilirsin.").to_string(),
-        ),
-    };
-    crate::callbacks::confirm_dialog(app, shared, DialogAction::RemoveAccount(id.to_owned()), &title, &body, t("Remove", "Kaldır"), true);
+    let title = tf!("Remove {}?", "{} kaldırılsın mı?", e.name);
+    let body = t("Vesper forgets this sign-in and deletes its tokens from this computer. You can add the account again any time.", "Vesper bu girişi unutur ve anahtarlarını bu bilgisayardan siler. Hesabı istediğin zaman yeniden ekleyebilirsin.");
+    crate::callbacks::confirm_dialog(app, shared, DialogAction::RemoveAccount(id.to_owned()), &title, body, t("Remove", "Kaldır"), true);
 }
 
 pub fn remove_confirmed(app: &AppWindow, shared: &Shared, id: &str) {
@@ -422,31 +322,11 @@ fn is_current(seq: u64) -> bool {
 fn show_error(app: &AppWindow, e: &MsaError) {
     let m = e.user_message(i18n::is_turkish());
     let l = app.global::<Launcher>();
-    // "Use the account from the Modrinth App" only helps people who have it.
-    let body = if vesper_auth::accounts::modrinth_app_present() {
-        m.body
-    } else {
-        without_modrinth_hint(&m.body)
-    };
     l.set_msa_error_title(ss(m.title));
-    l.set_msa_error_body(ss(body));
+    l.set_msa_error_body(ss(m.body));
     l.set_msa_error_soft(matches!(e, MsaError::AppNotApproved | MsaError::RateLimited));
     l.set_msa_stage(5);
     l.set_msa_open(true);
-}
-
-/// Drops the "use the Modrinth App account" sentence from a sign-in message for people without it.
-fn without_modrinth_hint(body: &str) -> String {
-    let mut out: Vec<&str> = Vec::new();
-    for s in body.split_inclusive(". ") {
-        let l = s.to_lowercase();
-        if l.contains("modrinth app") {
-            continue;
-        }
-        out.push(s);
-    }
-    let joined = out.concat().trim().to_string();
-    if joined.is_empty() { body.to_string() } else if joined.ends_with('.') { joined } else { format!("{joined}.") }
 }
 
 /// "https://www.microsoft.com/link" -> "microsoft.com/link" for the button.
@@ -657,25 +537,19 @@ mod tests {
         s.language = "en".into();
         let e = Engine::new(vesper_core::paths::VesperDirs::at(dir.path()), s);
         let v = read_accounts(&e);
-        if vesper_auth::accounts::modrinth_app_present() {
-            // The Modrinth App is on this machine: its account, as before.
-            assert_eq!(v.rows.len(), 1);
-            assert_eq!(v.rows[0].id, MODRINTH_ID);
-            assert!(v.rows[0].active);
-            assert!(v.has_account);
-        } else {
-            // A fresh public user: no phantom account, Play asks to sign in.
-            assert!(v.rows.is_empty());
-            assert!(!v.has_account);
-            assert!(!v.active.can_play);
-        }
+        // A fresh user: no account (no Modrinth App entry either), Play asks to sign in.
+        assert!(v.rows.is_empty());
+        assert!(!v.has_account);
+        assert!(!v.active.can_play);
     }
 
     #[test]
-    fn modrinth_hint_is_dropped_for_people_without_it() {
-        let b = "Your sign-in worked, but Mojang has not approved Vesper yet. Trying again will not help before then. Until then, use the account from the Modrinth App.";
-        let out = without_modrinth_hint(b);
-        assert!(!out.contains("Modrinth"));
-        assert!(out.ends_with("before then."));
+    fn old_modrinth_entry_never_shows() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("accounts.json"), r#"{"active":"modrinth","accounts":[{"uuid":"","name":"","source":"modrinth"}]}"#).unwrap();
+        let e = Engine::new(vesper_core::paths::VesperDirs::at(dir.path()), vesper_core::settings::Settings::default());
+        let v = read_accounts(&e);
+        assert!(v.rows.is_empty());
+        assert!(!v.has_account);
     }
 }

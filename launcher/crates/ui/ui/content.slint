@@ -155,6 +155,8 @@ component ShotTile inherits Rectangle {
 export component LogView inherits Rectangle {
     in property <float> s: 1;
     property <length> line-h: 18px * root.s;
+    // content-y of the last page (the newest lines).
+    property <length> end-y: min(0px, flick.height - flick.content-height);
     border-radius: Tokens.radius-lg;
     background: Tokens.color-bg-deep.transparentize(0.15);
     border-width: 1px;
@@ -186,8 +188,19 @@ export component LogView inherits Rectangle {
         }
         flick := Flickable {
             content-height: Launcher.log-lines.length * root.line-h + 8px;
-            // Keep the newest lines in view while the game writes.
-            content-y: min(0px, self.height - self.content-height);
+            // Follow mode keeps the newest lines in view while the game writes. Scrolling up turns it
+            // off (the jump button appears); scrolling back to the end turns it on again.
+            init => {
+                Launcher.log-follow = true;
+                self.content-y = root.end-y;
+            }
+            changed content-height => {
+                if (Launcher.log-follow) { self.content-y = root.end-y; }
+            }
+            changed height => {
+                if (Launcher.log-follow) { self.content-y = root.end-y; }
+            }
+            flicked => { Launcher.log-follow = self.content-y <= root.end-y + 2px; }
             for l[i] in Launcher.log-lines: Text {
                 y: i * root.line-h;
                 height: root.line-h;
@@ -221,6 +234,28 @@ export component LogView inherits Rectangle {
                 color: Theme.text-muted;
             }
         }
+    }
+    // Floating "jump to latest" button, bottom right of the log, only while scrolled up.
+    if !Launcher.log-follow && flick.content-height > flick.height: Rectangle {
+        width: 40px * root.s;
+        height: self.width;
+        x: root.width - self.width - 22px * root.s;
+        y: root.height - self.height - 18px * root.s;
+        border-radius: self.width / 2;
+        background: jt.pressed ? Theme.accent.darker(0.2) : jt.has-hover ? Theme.accent.brighter(0.12) : Theme.accent;
+        drop-shadow-blur: 14px * root.s;
+        drop-shadow-offset-y: 3px * root.s;
+        drop-shadow-color: #00000080;
+        accessible-role: button;
+        accessible-label: @tr("Jump to latest");
+        accessible-action-default => { root.jump-to-end(); }
+        Icon { icon: Icons.arrow-down; size: 20px * root.s; color: #ffffff; }
+        jt := TouchArea { mouse-cursor: pointer; clicked => { root.jump-to-end(); } }
+        FocusRing { activate => { root.jump-to-end(); } }
+    }
+    function jump-to-end() {
+        Launcher.log-follow = true;
+        flick.content-y = root.end-y;
     }
 }
 

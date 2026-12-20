@@ -379,7 +379,6 @@ pub fn push_settings(app: &AppWindow, s: &Settings) {
     l.set_s_animations(s.animations);
     l.set_s_reduce_motion(s.reduce_motion);
     l.set_s_discord(s.discord_presence);
-    l.set_s_auto_refresh(s.auto_refresh_login);
     l.set_s_open_log(s.open_log_on_launch);
     apply_look(app, s);
 }
@@ -412,7 +411,6 @@ pub fn read_settings(app: &AppWindow, s: &mut Settings) {
     s.animations = l.get_s_animations();
     s.reduce_motion = l.get_s_reduce_motion();
     s.discord_presence = l.get_s_discord();
-    s.auto_refresh_login = l.get_s_auto_refresh();
     s.open_log_on_launch = l.get_s_open_log();
 }
 

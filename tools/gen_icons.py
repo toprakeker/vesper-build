@@ -19,6 +19,7 @@ ICONS = [
     "chevron-left", "circle-arrow-up", "palette", "languages", "rocket", "server", "file-text", "upload",
     "archive", "folder-open", "bug", "zap", "terminal", "keyboard", "box", "shield-check", "save", "eye-off",
     "link", "rotate-ccw", "loader-circle", "circle-x", "power", "list", "file-archive", "sun", "users",
+    "arrow-down",
 ]
 OUT = Path(__file__).resolve().parent.parent / "launcher/crates/ui/ui/icons.slint"
 NUM = r"-?(?:\d+\.?\d*|\.\d+)"

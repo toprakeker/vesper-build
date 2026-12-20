@@ -357,7 +357,7 @@ fn removing_an_account_deletes_its_secrets() {
     accounts::remove_account(dir.path(), &store, UUID).unwrap();
     assert!(store.get(&refresh_key(UUID)).unwrap().is_none());
     assert!(store.get(&mc_token_key(UUID)).unwrap().is_none());
-    assert_eq!(Registry::load(dir.path()).active.as_deref(), Some(crate::accounts::MODRINTH_ID));
+    assert!(Registry::load(dir.path()).active.is_none(), "no account left: Sign in to play");
 }
 
 #[test]

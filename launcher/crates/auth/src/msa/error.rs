@@ -77,8 +77,8 @@ impl MsaError {
         match self {
             MsaError::NotConfigured => m(
                 tr,
-                ("Microsoft sign-in is not configured in this build", "This Vesper build has no Microsoft app id yet. Use the account from the Modrinth App for now."),
-                ("Bu sürümde Microsoft girişi ayarlı değil", "Bu Vesper sürümünde henüz Microsoft uygulama kimliği yok. Şimdilik Modrinth App'teki hesabı kullan."),
+                ("Microsoft sign-in is not configured in this build", "This Vesper build has no Microsoft app id. Get Vesper from its releases page."),
+                ("Bu sürümde Microsoft girişi ayarlı değil", "Bu Vesper sürümünde Microsoft uygulama kimliği yok. Vesper'i sürümler sayfasından indir."),
             ),
             MsaError::Network(e) => {
                 let mut u = m(
@@ -127,8 +127,8 @@ impl MsaError {
             MsaError::XErr(code) => xerr_message(*code, tr),
             MsaError::AppNotApproved => m(
                 tr,
-                ("Waiting for Mojang's approval", "Your Microsoft and Xbox sign-in worked, but Mojang has not approved Vesper for Minecraft sign-in yet. Mojang reviews every new launcher first; Vesper has applied. Trying again will not help before then. Until then, use the account from the Modrinth App."),
-                ("Mojang onayı bekleniyor", "Microsoft ve Xbox girişin çalıştı, ama Mojang Vesper'in Minecraft girişini henüz onaylamadı. Mojang her yeni launcher'ı önce inceliyor; Vesper başvurdu. O zamana kadar tekrar denemek işe yaramaz. O zamana kadar Modrinth App'teki hesabı kullan."),
+                ("Waiting for Mojang's approval", "Your Microsoft and Xbox sign-in worked, but Mojang has not approved Vesper for Minecraft sign-in yet. Mojang reviews every new launcher first; Vesper has applied. Trying again will not help before then."),
+                ("Mojang onayı bekleniyor", "Microsoft ve Xbox girişin çalıştı, ama Mojang Vesper'in Minecraft girişini henüz onaylamadı. Mojang her yeni launcher'ı önce inceliyor; Vesper başvurdu. O zamana kadar tekrar denemek işe yaramaz."),
             ),
             MsaError::Minecraft { status } => {
                 let mut u = m(tr, ("Minecraft sign-in failed", "Minecraft's servers did not accept the sign-in. Try again in a minute."), ("Minecraft girişi başarısız", "Minecraft sunucuları girişi kabul etmedi. Bir dakika sonra tekrar dene."));

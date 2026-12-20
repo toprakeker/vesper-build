@@ -134,6 +134,15 @@ export component AppWindow inherits Window {
     property <float> s: Math.clamp(Math.min(root.width / 1280px, root.height / 800px), 0.9, 1.35);
     property <length> margin: 56px * root.s;
     property <length> bar-h: 76px * root.s;
+    // The task card (launch progress, running game). In the title bar when it fits next to the logo
+    // mark and the nav (the wordmark steps aside), else in a band at the bottom that the pages and the
+    // toast leave free. Either way it never covers a control.
+    property <bool> task-show: Launcher.busy || Launcher.game-running;
+    property <length> task-w: 330px * root.s;
+    property <length> task-h: 46px * root.s;
+    property <length> task-room: rightbar.x - 10px * root.s - (root.margin + (root.frame-kind == FrameKind.macos ? 44px : 0px) + 26px * root.s + 12px * root.s) - nav.width - 24px * root.s;
+    property <bool> task-in-bar: root.task-room >= root.task-w;
+    property <length> band: root.task-show && !root.task-in-bar ? root.task-h + 16px * root.s : 0px;
 
     // Keyboard shortcuts. This scope holds the whole window, so keys a focused control or text field
     // does not use (Escape, Ctrl+...) still arrive here.
@@ -224,6 +233,8 @@ export component AppWindow inherits Window {
 
         // ---- Pages ----
         PageSlot {
+            y: 0;
+            height: root.height - root.band;
             index: 0;
             current: root.page;
             reduce-motion: root.reduce-motion;
@@ -260,6 +271,8 @@ export component AppWindow inherits Window {
             }
         }
         PageSlot {
+            y: 0;
+            height: root.height - root.band;
             index: 1;
             current: root.page;
             reduce-motion: root.reduce-motion;
@@ -283,6 +296,8 @@ export component AppWindow inherits Window {
             }
         }
         PageSlot {
+            y: 0;
+            height: root.height - root.band;
             index: 2;
             current: root.page;
             reduce-motion: root.reduce-motion;
@@ -294,6 +309,8 @@ export component AppWindow inherits Window {
             }
         }
         PageSlot {
+            y: 0;
+            height: root.height - root.band;
             index: 3;
             current: root.page;
             reduce-motion: root.reduce-motion;
@@ -321,6 +338,8 @@ export component AppWindow inherits Window {
             }
         }
         PageSlot {
+            y: 0;
+            height: root.height - root.band;
             index: 4;
             current: root.page;
             reduce-motion: root.reduce-motion;
@@ -345,10 +364,10 @@ export component AppWindow inherits Window {
 
         // ---- Phase 2 overlays: task card, browser, install review, first-launch picker, dialogs.
         // Drawn below the top bar: it is the window's title bar (drag + min/max/close) and must stay usable.
-        // Top right, under the title bar: clear of the Play row, the instance strip and the toasts.
-        TaskCard {
+        // Task card in the bottom band (small windows): under the dialogs, over nothing else.
+        if !root.task-in-bar: TaskCard {
             x: root.width - self.width - root.margin * 0.6;
-            y: root.bar-h + 6px * root.s;
+            y: root.height - self.height - 8px * root.s;
             s: root.s;
             frost: root.frost;
             frost-width: root.width;
@@ -410,7 +429,7 @@ export component AppWindow inherits Window {
                     SolidIcon { icon: Icons.vesper-star; size: 26px * root.s; color: Tokens.color-text; }
                 }
             }
-            if root.width >= 1150px: Text {
+            if root.width >= 1150px && !(root.task-show && root.task-in-bar): Text {
                 text: "VESPER";
                 vertical-alignment: center;
                 font-family: Tokens.font-family-display;
@@ -424,8 +443,9 @@ export component AppWindow inherits Window {
         nav := Rectangle {
             width: root.nav-item-w * 3;
             height: root.bar-h;
-            // Centred, but slides left of the right cluster on narrow windows (the window controls widen it).
-            x: Math.min((root.width - self.width) / 2, rightbar.x - self.width - 24px * root.s);
+            // Centred, but slides left of the task card / right cluster on narrow windows (the window
+            // controls widen it).
+            x: Math.min((root.width - self.width) / 2, (root.task-show && root.task-in-bar ? rightbar.x - root.task-w - 10px * root.s : rightbar.x) - self.width - 24px * root.s);
             y: 0;
             HorizontalLayout {
                 NavLink { width: root.nav-item-w; label: @tr("Home"); active: root.page == 0; font-size: 16px * root.s; clicked => { root.page = 0; } }
@@ -528,13 +548,23 @@ export component AppWindow inherits Window {
             }
         }
 
+        // Task card in the title bar (drawn after the drag area so its buttons get the clicks).
+        if root.task-in-bar: TaskCard {
+            x: rightbar.x - self.width - 10px * root.s;
+            y: (root.bar-h - self.height) / 2;
+            s: root.s;
+            frost: root.frost;
+            frost-width: root.width;
+            frost-height: root.height;
+        }
+
         // ---- Toast (slides in from the right edge it leaves by) ----
         toast := Glass {
             property <length> w: 360px * root.s;
             width: self.w;
             height: trow.preferred-height;
             x: root.toast-visible ? root.width - self.w - root.margin * 0.6 : root.width + 24px;
-            y: root.height - self.height - root.margin * 0.6;
+            y: root.height - root.band - self.height - root.margin * 0.6;
             opacity: root.toast-visible ? 1 : 0;
             visible: self.opacity > 0.01;
             radius: Tokens.radius-lg * root.s;

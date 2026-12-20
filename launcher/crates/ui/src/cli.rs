@@ -30,7 +30,7 @@
 //!
 //! Creates an instance with the default template (Fabric API + PolyCompose + Vesper jar + their
 //! dependencies), optionally adds more Modrinth projects through the resolver, installs the game,
-//! launches it with the Modrinth App login (or an offline name for CI), waits for the title screen,
+//! launches it with the selected Microsoft account (or an offline name for CI), waits for the title screen,
 //! closes the game and removes the instance. Output goes to stdout and to `<data>/logs/cli-*.log`.
 //! Tokens never appear in either.
 

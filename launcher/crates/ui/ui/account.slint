@@ -1,4 +1,4 @@
-// Accounts page (switcher: Microsoft accounts + the Modrinth App account) and the Microsoft
+// Accounts page (switcher of the Microsoft accounts) and the Microsoft
 // sign-in dialog (device code: show the code, open microsoft.com/link, live status).
 
 import { Tokens } from "tokens.slint";
@@ -116,7 +116,7 @@ export component AccountPage inherits Rectangle {
         width: root.width - root.margin * 2;
         s: root.s;
         title: @tr("Accounts");
-        subtitle: Launcher.modrinth-installed ? @tr("Sign in with your Microsoft account, or use the account from the Modrinth App.") : @tr("Sign in with the Microsoft account you play Minecraft with.");
+        subtitle: @tr("Sign in with the Microsoft account you play Minecraft with.");
     }
 
     property <length> gap: 20px * root.s;
@@ -250,13 +250,6 @@ export component AccountPage inherits Rectangle {
                         enabled: Launcher.msa-configured;
                         clicked => { Launcher.msa-start(); }
                     }
-                    if Launcher.modrinth-installed: SecondaryButton {
-                        button-height: 40px * root.s;
-                        font-size: 13px * root.s;
-                        icon: Icons.box;
-                        label: @tr("Use the account from the Modrinth App");
-                        clicked => { Launcher.use-modrinth-account(); }
-                    }
                     Rectangle { horizontal-stretch: 1; }
                 }
                 if !Launcher.msa-configured: HorizontalLayout {
@@ -284,56 +277,48 @@ export component AccountPage inherits Rectangle {
         frost: root.frost;
         frost-width: root.frost-width;
         frost-height: root.frost-height;
-        steps := VerticalLayout {
-            padding: 26px * root.s;
-            spacing: 16px * root.s;
-            alignment: start;
-            Text {
-                text: @tr("How sign-in works");
-                font-family: Tokens.font-family-display;
-                font-weight: Tokens.font-weight-semibold;
-                font-size: 17px * root.s;
-                color: Tokens.color-text;
-            }
-            for step[i] in [
-                { t: @tr("Get a code"), b: @tr("Add Microsoft account shows a short code. Vesper never sees your password.") },
-                { t: @tr("Enter it on microsoft.com/link"), b: @tr("Sign in there with the Microsoft account you play Minecraft with.") },
-                { t: @tr("Vesper checks the game"), b: @tr("It signs in to Xbox Live and checks the account owns Minecraft: Java Edition.") },
-                { t: @tr("Stays signed in"), b: @tr("The sign-in is kept in the system's secure store and renewed silently before you play.") },
-            ]: HorizontalLayout {
-                spacing: 14px * root.s;
-                VerticalLayout {
-                    alignment: start;
-                    Rectangle {
-                        width: 28px * root.s;
-                        height: self.width;
-                        border-radius: self.width / 2;
-                        background: Theme.accent;
-                        Text {
-                            text: i + 1;
-                            font-weight: Tokens.font-weight-semibold;
-                            font-size: 13px * root.s;
-                            color: Tokens.color-on-accent;
+        // Scrolls when the window is short (and while the task card's band takes the bottom).
+        Flickable {
+            content-height: steps.preferred-height;
+            steps := VerticalLayout {
+                padding: 26px * root.s;
+                spacing: 16px * root.s;
+                alignment: start;
+                Text {
+                    text: @tr("How sign-in works");
+                    font-family: Tokens.font-family-display;
+                    font-weight: Tokens.font-weight-semibold;
+                    font-size: 17px * root.s;
+                    color: Tokens.color-text;
+                }
+                for step[i] in [
+                    { t: @tr("Get a code"), b: @tr("Add Microsoft account shows a short code. Vesper never sees your password.") },
+                    { t: @tr("Enter it on microsoft.com/link"), b: @tr("Sign in there with the Microsoft account you play Minecraft with.") },
+                    { t: @tr("Vesper checks the game"), b: @tr("It signs in to Xbox Live and checks the account owns Minecraft: Java Edition.") },
+                    { t: @tr("Stays signed in"), b: @tr("The sign-in is kept in the system's secure store and renewed silently before you play.") },
+                ]: HorizontalLayout {
+                    spacing: 14px * root.s;
+                    VerticalLayout {
+                        alignment: start;
+                        Rectangle {
+                            width: 28px * root.s;
+                            height: self.width;
+                            border-radius: self.width / 2;
+                            background: Theme.accent;
+                            Text {
+                                text: i + 1;
+                                font-weight: Tokens.font-weight-semibold;
+                                font-size: 13px * root.s;
+                                color: Tokens.color-on-accent;
+                            }
                         }
                     }
-                }
-                VerticalLayout {
-                    spacing: 3px * root.s;
-                    horizontal-stretch: 1;
-                    Text { text: step.t; font-weight: Tokens.font-weight-semibold; font-size: 14px * root.s; color: Tokens.color-text; wrap: word-wrap; }
-                    Text { text: step.b; font-size: 13px * root.s; color: Theme.text-muted; wrap: word-wrap; }
-                }
-            }
-            if Launcher.modrinth-installed: HorizontalLayout {
-                spacing: 12px * root.s;
-                padding-top: 4px * root.s;
-                VerticalLayout { alignment: start; Icon { icon: Icons.shield-check; size: 16px * root.s; color: Theme.text-secondary; } }
-                Text {
-                    text: @tr("The Modrinth App account is read only: Vesper never changes it, and opens the Modrinth App minimised for a few seconds when its login runs out.");
-                    font-size: 12.5px * root.s;
-                    color: Theme.text-secondary;
-                    wrap: word-wrap;
-                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        spacing: 3px * root.s;
+                        horizontal-stretch: 1;
+                        Text { text: step.t; font-weight: Tokens.font-weight-semibold; font-size: 14px * root.s; color: Tokens.color-text; wrap: word-wrap; }
+                        Text { text: step.b; font-size: 13px * root.s; color: Theme.text-muted; wrap: word-wrap; }
+                    }
                 }
             }
         }

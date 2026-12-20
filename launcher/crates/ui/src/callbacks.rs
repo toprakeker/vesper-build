@@ -50,11 +50,6 @@ pub fn setup(app: &AppWindow) -> Result<(), Box<dyn std::error::Error>> {
     let l = app.global::<Launcher>();
     l.set_system_memory_mb(system::total_memory_mb() as i32);
     l.set_data_dir(ss(crate::breakable_path(&dirs.root.display().to_string())));
-    l.set_modrinth_app(ss(match vesper_auth::refresh::ModrinthApp::discover() {
-        Some(vesper_auth::refresh::ModrinthApp::WindowsExe(p)) => p.display().to_string(),
-        Some(other) => format!("{other:?}"),
-        None => t("Not found on this computer", "Bu bilgisayarda bulunamadı").to_string(),
-    }));
     l.set_game_versions(strings(vec!["1.21.11".to_string()]));
     crate::load_account_async(app);
     content::load_content(app, &shared);
@@ -217,7 +212,6 @@ pub fn setup(app: &AppWindow) -> Result<(), Box<dyn std::error::Error>> {
     on!(app, shared, on_account_activate, |a, s, id: slint::SharedString| { crate::account::activate(a, s, &id); });
     on!(app, shared, on_account_remove, |a, s, id: slint::SharedString| { crate::account::ask_remove(a, s, &id); });
     on!(app, shared, on_account_sign_in_again, |a, s, _id: slint::SharedString| { crate::account::start_sign_in(a, s); });
-    on!(app, shared, on_use_modrinth_account, |a, s| { crate::account::use_modrinth(a, s); });
     on!(app, shared, on_open_changelog, |a, _s| {
         if let Err(e) = system::open_url(RELEASES_PAGE) {
             toast(a, 1, t("Could not open the browser", "Tarayıcı açılamadı"), &e.to_string());
@@ -718,7 +712,7 @@ fn refresh_login(app: &AppWindow, shared: &Shared) {
     if app.global::<Launcher>().get_busy() {
         return;
     }
-    // A Microsoft account renews itself (MSA refresh -> Xbox -> Minecraft), no Modrinth App needed.
+    // A Microsoft account renews itself (MSA refresh -> Xbox -> Minecraft).
     let root = shared.borrow().dirs().root.clone();
     let reg = vesper_auth::accounts::Registry::load(&root);
     if let Some(e) = reg.active_entry().filter(|e| e.source == vesper_auth::accounts::Source::Microsoft) {
@@ -729,35 +723,8 @@ fn refresh_login(app: &AppWindow, shared: &Shared) {
         }
         return;
     }
-    set_busy(app, t("Refreshing login", "Giriş yenileniyor"), t("Opening the Modrinth App minimised", "Modrinth App küçültülmüş açılıyor"), 0.0, false);
-    let weak = app.as_weak();
-    let weak2 = weak.clone();
-    app::spawn(
-        &weak,
-        move || {
-            let src = vesper_auth::ModrinthAppSource::discover().map_err(|e| e.to_string())?;
-            let appc = vesper_auth::refresh::ModrinthApp::discover().ok_or_else(|| t("The Modrinth App is not installed.", "Modrinth App kurulu değil.").to_string())?;
-            vesper_auth::refresh::refresh_with(&src, &appc, &vesper_core::now_unix, std::time::Duration::from_secs(60), std::time::Duration::from_secs(1), &|stage| {
-                let d = match stage {
-                    vesper_auth::refresh::Stage::Waiting { waited_secs } => tf!("Waiting for the new login ({} s)", "Yeni giriş bekleniyor ({} sn)", waited_secs),
-                    vesper_auth::refresh::Stage::ClosingApp => t("Closing the Modrinth App", "Modrinth App kapatılıyor").into(),
-                    vesper_auth::refresh::Stage::ClosingRunningApp => t("Restarting the Modrinth App", "Modrinth App yeniden başlatılıyor").into(),
-                    vesper_auth::refresh::Stage::StartingApp => t("Opening the Modrinth App minimised", "Modrinth App küçültülmüş açılıyor").into(),
-                };
-                app::post(&weak2, move |app| app.global::<Launcher>().set_busy_detail(ss(d)));
-            })
-            .map(|a| a.username)
-            .map_err(|e| e.to_string())
-        },
-        move |app, r| {
-            app::clear_busy(app);
-            match r {
-                Ok(name) => toast(app, 0, t("Login renewed", "Giriş yenilendi"), &tf!("{} is good for another day.", "{} bir gün daha geçerli.", name)),
-                Err(e) => toast(app, 1, t("Could not refresh the login", "Giriş yenilenemedi"), &tf!("{}. Open the Modrinth App and check you are signed in.", "{}. Modrinth App'i açıp giriş yaptığını kontrol et.", e)),
-            }
-            crate::load_account_async(app);
-        },
-    );
+    // No account yet: refreshing means signing in.
+    crate::account::start_sign_in(app, shared);
 }
 
 fn export_instance(app: &AppWindow, shared: &Shared) {

@@ -15,6 +15,7 @@
 //!
 //! Options: `--only <config>`, `--config <name>` (child mode), `--no-crawl`, `--shots png|jpg|none`.
 
+mod fixes;
 mod mock;
 mod probe;
 mod scenario;

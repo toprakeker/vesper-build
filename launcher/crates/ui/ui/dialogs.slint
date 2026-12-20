@@ -101,42 +101,61 @@ export component DialogLayer inherits Modal {
     }
 }
 
-// Bottom-left card for long work and for the running game.
+// Card for long work and for the running game: dot (or spinner while working), what is happening,
+// and Log / Stop the game (Cancel while working). It stays up for the whole launch and as long as the
+// game runs. app.slint puts it into the title bar when there is room, else into a band at the bottom
+// that the pages leave free, so it never covers a control. One row: dot, text and buttons share one
+// centre line; the progress of long work is a thin bar along the bottom edge.
 export component TaskCard inherits Glass {
     in property <float> s: 1;
     property <bool> show: Launcher.busy || Launcher.game-running;
-    width: 380px * root.s;
-    height: row.preferred-height;
+    width: 330px * root.s;
+    height: 46px * root.s;
     opacity: root.show ? 1 : 0;
     visible: self.opacity > 0.01;
     radius: Tokens.radius-lg * root.s;
     fill: Tokens.color-glass-fill-strong;
     animate opacity { duration: Tokens.duration-base * Theme.motion; }
-    row := VerticalLayout {
-        padding: 14px * root.s;
-        spacing: 8px * root.s;
-        HorizontalLayout {
-            spacing: 10px * root.s;
-            VerticalLayout {
+    HorizontalLayout {
+        padding-left: 14px * root.s;
+        padding-right: 6px * root.s;
+        padding-top: 6px * root.s;
+        padding-bottom: 6px * root.s;
+        spacing: 10px * root.s;
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
                 alignment: center;
+                width: 18px * root.s;
                 if Launcher.busy: Spinner { size: 18px * root.s; }
-                if !Launcher.busy && Launcher.game-running: Rectangle {
-                    width: 10px * root.s;
-                    height: self.width;
-                    border-radius: self.width / 2;
-                    background: Tokens.color-success;
+                if !Launcher.busy && Launcher.game-running: VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 10px * root.s;
+                        height: self.width;
+                        border-radius: self.width / 2;
+                        background: Tokens.color-success;
+                    }
                 }
             }
-            VerticalLayout {
-                horizontal-stretch: 1;
-                spacing: 2px;
-                Text { text: Launcher.busy ? Launcher.busy-title : Launcher.game-status; font-weight: Tokens.font-weight-semibold; font-size: 13.5px * root.s; color: Tokens.color-text; overflow: elide; }
-                if Launcher.busy && Launcher.busy-detail != "": Text { text: Launcher.busy-detail; font-size: 12px * root.s; color: Theme.text-muted; overflow: elide; }
-            }
-            if Launcher.busy && Launcher.busy-cancellable: GhostButton { s: root.s; icon: Icons.x; accessible-label: @tr("Cancel"); clicked => { Launcher.cancel-busy(); } }
-            if !Launcher.busy && Launcher.game-running: GhostButton { s: root.s; icon: Icons.scroll-text; accessible-label: @tr("Log"); clicked => { Launcher.open-logs(); } }
-            if !Launcher.busy && Launcher.game-running: GhostButton { s: root.s; icon: Icons.square; danger: true; accessible-label: @tr("Stop the game"); clicked => { Launcher.kill-game(); } }
         }
-        if Launcher.busy: ProgressBar { value: Launcher.busy-progress; indeterminate: Launcher.busy-progress <= 0; }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            spacing: 1px;
+            Text { text: Launcher.busy ? Launcher.busy-title : Launcher.game-status; vertical-alignment: center; font-weight: Tokens.font-weight-semibold; font-size: 13.5px * root.s; color: Tokens.color-text; overflow: elide; }
+            if Launcher.busy && Launcher.busy-detail != "": Text { text: Launcher.busy-detail; vertical-alignment: center; font-size: 12px * root.s; color: Theme.text-muted; overflow: elide; }
+        }
+        if Launcher.busy && Launcher.busy-cancellable: VerticalLayout { alignment: center; GhostButton { s: root.s; icon: Icons.x; accessible-label: @tr("Cancel"); clicked => { Launcher.cancel-busy(); } } }
+        if !Launcher.busy && Launcher.game-running: VerticalLayout { alignment: center; GhostButton { s: root.s; icon: Icons.scroll-text; accessible-label: @tr("Log"); clicked => { Launcher.open-logs(); } } }
+        if !Launcher.busy && Launcher.game-running: VerticalLayout { alignment: center; GhostButton { s: root.s; icon: Icons.square; danger: true; accessible-label: @tr("Stop the game"); clicked => { Launcher.kill-game(); } } }
+    }
+    if Launcher.busy: ProgressBar {
+        x: 14px * root.s;
+        y: parent.height - self.height - 3px * root.s;
+        width: parent.width - 28px * root.s;
+        height: 3px * root.s;
+        value: Launcher.busy-progress;
+        indeterminate: Launcher.busy-progress <= 0;
     }
 }

@@ -55,8 +55,6 @@ pub struct Settings {
     pub animations: bool,
     pub reduce_motion: bool,
     pub discord_presence: bool,
-    /// Start the Modrinth App briefly when the login has run out.
-    pub auto_refresh_login: bool,
     pub selected_instance: String,
     /// Show the log viewer while the game runs.
     pub open_log_on_launch: bool,
@@ -84,7 +82,6 @@ impl Default for Settings {
             animations: true,
             reduce_motion: false,
             discord_presence: false,
-            auto_refresh_login: true,
             selected_instance: String::new(),
             open_log_on_launch: false,
             msa_client_id: String::new(),

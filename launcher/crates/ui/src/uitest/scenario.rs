@@ -546,6 +546,11 @@ pub fn full(ui: &Ui, _frame: &Rc<RefCell<Vec<String>>>) {
     }
     reset(ui);
 
+    // ---------------- Task status pill, folder watcher, log jump button, no Modrinth App login.
+    reset(ui);
+    super::fixes::run(ui);
+    reset(ui);
+
     // ---------------- Window controls, toast, resizing.
     ui.click("Minimise");
     ui.click("Maximise");
