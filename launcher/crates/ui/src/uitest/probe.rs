@@ -65,6 +65,8 @@ pub enum Kind {
     Touch { enabled: bool },
     Input { focused: bool, text: String },
     Flick,
+    /// A Path (line icon or filled glyph) and the colour it is drawn in.
+    Icon { color: [f32; 4] },
     Other,
 }
 
@@ -231,6 +233,11 @@ impl Walk<'_> {
             }
         } else if item.downcast::<i_slint_core::items::Flickable>().is_some() {
             Kind::Flick
+        } else if let Some(pth) = item.downcast::<i_slint_core::items::Path>() {
+            let p = pth.as_pin_ref();
+            let stroke = brush_rgba(&i_slint_core::items::Path::FIELD_OFFSETS.stroke().apply_pin(p).get());
+            let fill = brush_rgba(&i_slint_core::items::Path::FIELD_OFFSETS.fill().apply_pin(p).get());
+            Kind::Icon { color: if stroke[3] > 0.05 { stroke } else { fill } }
         } else {
             Kind::Other
         };

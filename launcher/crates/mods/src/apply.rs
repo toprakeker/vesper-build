@@ -77,10 +77,43 @@ pub fn execute(
         let replaced_files: HashSet<String> =
             plan.installs.iter().filter_map(|p| p.replaces.as_ref().map(|e| e.file_name.clone())).collect();
         let mut infos = installed_mod_infos(inst, &replaced_files);
+        let mut new_ids: HashMap<String, String> = HashMap::new();
         for (i, path) in &staged {
             if plan.installs[*i].kind == ContentKind::Mod {
                 if let Some(m) = fabric::read_jar(path) {
+                    new_ids.insert(m.id.clone(), plan.installs[*i].title());
                     infos.push(m);
+                }
+            }
+        }
+        // Two jars with one mod id stop Fabric at start-up. A copy added by hand (or imported) is
+        // turned off for the Modrinth one; a second Modrinth project with that id is refused.
+        let mut hand_copies: Vec<(PathBuf, String)> = Vec::new();
+        {
+            let current = Manifest::load(manifest_path);
+            if let Ok(rd) = std::fs::read_dir(inst.mods()) {
+                for path in rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "jar")) {
+                    let file = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                    if replaced_files.contains(&file) || staged.iter().any(|(_, s)| s.file_name().is_some_and(|n| n.to_string_lossy() == file)) {
+                        continue;
+                    }
+                    let Some(info) = fabric::read_jar(&path) else { continue };
+                    let Some(title) = new_ids.get(&info.id) else { continue };
+                    if current.entries.iter().any(|e| e.file_name == file && e.source == Source::Modrinth) {
+                        return Err(ModsError::Conflict(format!("{title} is already installed as {file} (same mod id \"{}\"). Remove it first.", info.id)));
+                    }
+                    hand_copies.push((path, file));
+                }
+            }
+        }
+        if !hand_copies.is_empty() {
+            let gone: HashSet<&str> = hand_copies.iter().map(|(_, f)| f.as_str()).collect();
+            infos = installed_mod_infos(inst, &replaced_files.iter().cloned().chain(gone.iter().map(|s| s.to_string())).collect());
+            for (i, path) in &staged {
+                if plan.installs[*i].kind == ContentKind::Mod {
+                    if let Some(m) = fabric::read_jar(path) {
+                        infos.push(m);
+                    }
                 }
             }
         }
@@ -129,6 +162,11 @@ pub fn execute(
                 installed_at: vesper_core::now_unix(),
             });
             report.installed.push(format!("{} {}", p.title(), p.version.version_number));
+        }
+        for (path, file) in &hand_copies {
+            if std::fs::rename(path, disabled_path(path)).is_ok() {
+                report.warnings.push(format!("{file} was turned off: it is the same mod as the version just installed."));
+            }
         }
         manifest.save(manifest_path)?;
         Ok(())

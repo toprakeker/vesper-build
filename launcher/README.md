@@ -22,7 +22,8 @@ launcher/
 crates/ui/ui/
   app.slint      shell: per-instance artwork backdrop (cross-fades), top bar, page transitions, toast
   home.slint     Home: poster hero + Play + instance selector, news panel, instance shelf
-  pages.slint    Instances, Mods, Settings
+  instances.slint / content.slint / settings.slint / browser.slint   Instances, Mods (+ log), Settings, Modrinth browser
+  state.slint    Launcher global (state + callbacks shared with Rust), Theme
   account.slint  Accounts page (switcher) + Microsoft sign-in dialog
   widgets.slint  Glass panel, Play/secondary/icon buttons, chips, toggle, skeleton, avatar, nav link
   icons.slint    Lucide line icons as path data (tools/gen_icons.py) + our star mark

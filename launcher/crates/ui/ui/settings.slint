@@ -457,7 +457,8 @@ export component SettingsView inherits Rectangle {
                                 s: root.s;
                                 name: @tr("Minecraft version");
                                 options: Launcher.game-versions;
-                                selected: Launcher.game-version-index;
+                                // Two-way: Rust puts it back when the switch is cancelled or fails.
+                                selected <=> Launcher.game-version-index;
                                 changed(i) => { Launcher.i-version = Launcher.game-versions[i]; Launcher.change-version(); }
                             }
                         }

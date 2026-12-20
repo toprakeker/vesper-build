@@ -339,11 +339,15 @@ export component ContentView inherits Rectangle {
             text <=> Launcher.content-filter;
             edited => { Launcher.refresh-content(); }
         }
-        if root.tab <= 2 || root.tab == 4: GhostButton {
-            s: root.s;
-            icon: Icons.folder-open;
-            accessible-label: @tr("Open folder");
-            clicked => { Launcher.open-folder(root.tab == 0 ? "mods" : root.tab == 1 ? "resourcepacks" : root.tab == 2 ? "shaderpacks" : "screenshots"); }
+        // Centred on the 40 px tabs and filter (it sat at the top of the row, 3 px high).
+        if root.tab <= 2 || root.tab == 4: VerticalLayout {
+            alignment: center;
+            GhostButton {
+                s: root.s;
+                icon: Icons.folder-open;
+                accessible-label: @tr("Open folder");
+                clicked => { Launcher.open-folder(root.tab == 0 ? "mods" : root.tab == 1 ? "resourcepacks" : root.tab == 2 ? "shaderpacks" : "screenshots"); }
+            }
         }
     }
 

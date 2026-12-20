@@ -34,6 +34,8 @@ export component DialogLayer inherits Modal {
             VerticalLayout {
                 spacing: 6px * root.s;
                 horizontal-stretch: 1;
+                // The title's first line centred on the 38 px icon tile.
+                padding-top: (Launcher.dialog == 3 || Launcher.dialog-danger ? 4px : 0px) * root.s;
                 Text { text: Launcher.dialog-title; font-family: Tokens.font-family-display; font-weight: Tokens.font-weight-bold; font-size: 20px * root.s; color: Tokens.color-text; wrap: word-wrap; }
                 if Launcher.dialog-body != "": Text { text: Launcher.dialog-body; font-size: 13.5px * root.s; color: Theme.text-muted; wrap: word-wrap; }
             }

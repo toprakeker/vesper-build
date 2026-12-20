@@ -432,16 +432,35 @@ pub fn settings_keywords() -> [&'static str; 12] {
     ]
 }
 
+/// Lower case that also folds Turkish capitals: `to_lowercase` turns "İ" into "i̇" (i + combining
+/// dot), so "İndirme" never matched "indirme"; dotless ı and I count as i.
+fn fold(s: &str) -> String {
+    s.chars()
+        .flat_map(|c| match c {
+            'İ' | 'I' | 'ı' => vec!['i'],
+            c => c.to_lowercase().collect(),
+        })
+        .filter(|c| *c != '\u{307}')
+        .collect()
+}
+
 pub fn settings_matches(query: &str) -> Vec<bool> {
-    let q = query.trim().to_lowercase();
+    let q = fold(query.trim());
     let labels_en = [
         "General", "Launching", "Account", "Java", "Downloads & storage", "Updates", "About", "Profile", "Version", "Memory & Java",
         "Game window", "Advanced",
     ];
+    // A word matches a keyword it starts with, or that it extends ("güncellemeler" -> "güncelleme",
+    // "updates" -> "update"), so plurals and suffixes still find the section.
+    let word_hits = |words: &str, w: &str| words.split_whitespace().any(|k| k.contains(w) || (k.chars().count() >= 4 && w.starts_with(k)));
     settings_keywords()
         .iter()
         .zip(labels_en)
-        .map(|(k, l)| q.is_empty() || k.contains(&q) || l.to_lowercase().contains(&q))
+        .map(|(k, l)| {
+            let k = fold(k);
+            let l = fold(l);
+            q.is_empty() || k.contains(&q) || l.contains(&q) || q.split_whitespace().all(|w| word_hits(&k, w) || word_hits(&l, w))
+        })
         .collect()
 }
 
@@ -463,5 +482,10 @@ mod tests {
         assert!(!m[6]);
         assert!(super::settings_matches("").iter().all(|b| *b));
         assert!(super::settings_matches("dil")[0]);
+        // Turkish capitals and plurals.
+        assert!(super::settings_matches("İndirme")[4]);
+        assert!(super::settings_matches("Güncellemeler")[5]);
+        assert!(super::settings_matches("JAVA")[3]);
+        assert!(!super::settings_matches("zzzz").iter().any(|b| *b));
     }
 }

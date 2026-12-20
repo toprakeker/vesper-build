@@ -33,7 +33,8 @@ component ResultRow inherits Rectangle {
             HorizontalLayout {
                 spacing: 8px * root.s;
                 Text { text: root.item.title; font-weight: Tokens.font-weight-semibold; font-size: 15px * root.s; color: Tokens.color-text; overflow: elide; vertical-alignment: center; }
-                Text { text: @tr("by {}", root.item.author); font-size: 12px * root.s; color: Theme.text-secondary; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                // A long title elides before the author: it used to squeeze "by …" to nothing.
+                Text { text: @tr("by {}", root.item.author); font-size: 12px * root.s; color: Theme.text-secondary; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; min-width: 90px * root.s; }
                 if root.item.installed: VerticalLayout { alignment: center; Badge { s: root.s; text: @tr("Installed"); tint: Tokens.color-success; } }
             }
             Text { text: root.item.description; font-size: 12.5px * root.s; color: Theme.text-muted; wrap: word-wrap; overflow: elide; height: 12.5px * root.s * 1.35 * 2; }
@@ -72,7 +73,8 @@ export component BrowserModal inherits Modal {
                 Text { text: @tr("Add content"); font-family: Tokens.font-family-display; font-weight: Tokens.font-weight-bold; font-size: 26px * root.s; color: Tokens.color-text; }
                 Text { text: @tr("From Modrinth, filtered for {}", root.instance-label); font-size: 13px * root.s; color: Theme.text-muted; }
             }
-            VerticalLayout { alignment: center; GhostButton { s: root.s; icon: Icons.x; accessible-label: @tr("Close"); clicked => { Launcher.browser-open = false; } } }
+            // On the title's line, not the middle of title + subtitle.
+            VerticalLayout { alignment: start; GhostButton { s: root.s; icon: Icons.x; accessible-label: @tr("Close"); clicked => { Launcher.browser-open = false; } } }
         }
         HorizontalLayout {
             spacing: 10px * root.s;
@@ -214,7 +216,7 @@ export component BrowserModal inherits Modal {
                                 selected <=> Launcher.version-choice;
                             }
                             if !Launcher.versions-loading && Launcher.versions.length == 0: Text {
-                                text: @tr("No version for this instance's Minecraft version.");
+                                text: Launcher.versions-error != "" ? Launcher.versions-error : @tr("No version for this instance's Minecraft version.");
                                 wrap: word-wrap;
                                 font-size: 13px * root.s;
                                 color: Tokens.color-warning;

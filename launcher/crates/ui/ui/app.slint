@@ -171,8 +171,13 @@ export component AppWindow inherits Window {
                 if (root.version-menu-open) { root.version-menu-open = false; return accept; }
                 return reject;
             }
-            if (e.modifiers.control) {
-                if (e.text == Key.Return) { root.play(); return accept; }
+            // Page shortcuts would switch the page behind an open dialog.
+            if (e.modifiers.control && !root.any-modal) {
+                // Like the button: without an account Play means "sign in".
+                if (e.text == Key.Return) {
+                    if (!root.loading && !Launcher.has-account) { root.page = 4; } else { root.play(); }
+                    return accept;
+                }
                 if (e.text == "1") { root.page = 0; return accept; }
                 if (e.text == "2") { root.page = 1; return accept; }
                 if (e.text == "3") { root.page = 2; return accept; }
@@ -488,7 +493,8 @@ export component AppWindow inherits Window {
             VerticalLayout {
                 alignment: center;
                 chip := Rectangle {
-                    height: 44px * root.s;
+                    // Same height as the settings and window buttons beside it (42).
+                    height: 42px * root.s;
                     width: crow.preferred-width;
                     border-radius: Tokens.radius-md * root.s + 2px;
                     background: root.page == 4 ? Tokens.color-glass-fill-hover : ctouch.has-hover ? Tokens.color-glass-fill : transparent;
@@ -518,7 +524,8 @@ export component AppWindow inherits Window {
                                 max-width: 140px * root.s;
                             }
                             if !root.loading: Text {
-                                text: root.account-ok ? @tr("Signed in") : @tr("Action needed");
+                                // A fresh user has nothing to fix yet: "Sign in", not "Action needed".
+                                text: root.account-ok ? @tr("Signed in") : !Launcher.has-account ? @tr("Sign in") : @tr("Action needed");
                                 font-size: 12px * root.s;
                                 color: root.account-ok ? Theme.text-muted : Tokens.color-warning;
                             }
@@ -594,11 +601,15 @@ export component AppWindow inherits Window {
                 VerticalLayout {
                     spacing: 3px * root.s;
                     horizontal-stretch: 1;
+                    // The title line centred on the 34 px icon tile (it sat 7.5 px above its centre).
+                    padding-top: 8px * root.s;
                     Text { text: root.toast-title; font-weight: Tokens.font-weight-semibold; font-size: 14px * root.s; color: Tokens.color-text; }
                     Text { text: root.toast-body; font-size: 13px * root.s; color: Theme.text-muted; wrap: word-wrap; }
                 }
                 VerticalLayout {
                     alignment: start;
+                    // Centred on the 34 px icon tile, like the title.
+                    padding-top: 3px * root.s;
                     IconButton { size: 28px * root.s; icon: Icons.x; label: @tr("Dismiss"); clicked => { root.dismiss-toast(); } }
                 }
             }

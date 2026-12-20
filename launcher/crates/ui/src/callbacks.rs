@@ -4,7 +4,7 @@ use crate::app::{self, DialogAction, Shared, State, push_instances, set_busy, ss
 use crate::engine::Engine;
 use crate::i18n::t;
 use crate::{AppWindow, Launcher, RuntimeData, content, play, system, tf};
-use slint::{ComponentHandle, ModelRc, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::cell::RefCell;
 use std::rc::Rc;
 use vesper_core::instance::split_args;
@@ -437,6 +437,10 @@ fn settings_changed(app: &AppWindow, shared: &Shared) {
         crate::load_account_async(app);
         refresh_runtimes(app, shared);
         shared.borrow_mut().presets.clear();
+        // Rust-made texts (Settings > Updates) in the new language.
+        if s.check_updates || !app.global::<Launcher>().get_update_status().is_empty() {
+            check_launcher_update(app, shared, true);
+        }
     }
 }
 
@@ -535,8 +539,12 @@ fn change_version(app: &AppWindow, shared: &Shared) {
     let manifest = st.manifest.clone();
     let engine = st.engine.clone();
     drop(st);
-    // Put the selector back until the user confirms.
+    // Put the selector back until the user confirms (Cancel, a failed check: it stays right).
     l.set_i_version(ss(&inst.config.game_version));
+    let versions = l.get_game_versions();
+    if let Some(i) = (0..versions.row_count()).find(|&i| versions.row_data(i).is_some_and(|v| v == inst.config.game_version.as_str())) {
+        l.set_game_version_index(i as i32);
+    }
     set_busy(app, t("Checking mods for the new version", "Modlar yeni sürüm için kontrol ediliyor"), &new_v, 0.0, false);
     let shared2 = crate::UiShared;
     let nv = new_v.clone();
@@ -574,8 +582,7 @@ fn change_version(app: &AppWindow, shared: &Shared) {
 }
 
 fn apply_version_change(app: &AppWindow, shared: &Shared, version: String) {
-    let ups;
-    {
+    let (inst, manifest, engine) = {
         let mut st = shared.borrow_mut();
         let manifest = st.manifest.clone();
         let Some(inst) = st.current_mut() else { return };
@@ -584,20 +591,41 @@ fn apply_version_change(app: &AppWindow, shared: &Shared, version: String) {
         let _ = inst.save();
         let inst = inst.clone();
         let engine = st.engine.clone();
-        let target = crate::engine::target_of(&inst.config);
-        ups = vesper_mods::apply::check_updates(&engine.api(), &manifest, &target).unwrap_or_default();
-        let have: std::collections::HashSet<String> = ups.iter().map(|u| u.project_id.clone()).collect();
-        for e in manifest.entries.iter().filter(|e| e.is_modrinth() && e.kind == vesper_mods::ContentKind::Mod && !have.contains(&e.project_id)) {
-            let _ = vesper_mods::apply::set_enabled(&inst.dirs, &manifest, &e.project_id, false);
-        }
         st.reload_instances();
+        // Search results were filtered for the old version.
+        st.browse_hits.clear();
         push_instances(app, &st);
-    }
-    let reqs = vesper_mods::apply::update_requests(&ups);
-    if !reqs.is_empty() {
-        content::start_review(app, shared, reqs, app::ReviewOrigin::Updates, tf!("Update mods for {}", "Modları {} için güncelle", version));
-    }
-    content::load_content(app, shared);
+        (inst, manifest, engine)
+    };
+    // The Modrinth check runs on a worker: on the UI thread it froze the window for the whole request.
+    set_busy(app, t("Checking mods for the new version", "Modlar yeni sürüm için kontrol ediliyor"), &version, 0.0, false);
+    let shared2 = crate::UiShared;
+    app::spawn(
+        &app.as_weak(),
+        move || {
+            let target = crate::engine::target_of(&inst.config);
+            let ups = vesper_mods::apply::check_updates(&engine.api(), &manifest, &target).map_err(|e| e.to_string())?;
+            let have: std::collections::HashSet<String> = ups.iter().map(|u| u.project_id.clone()).collect();
+            for e in manifest.entries.iter().filter(|e| e.is_modrinth() && e.kind == vesper_mods::ContentKind::Mod && !have.contains(&e.project_id)) {
+                let _ = vesper_mods::apply::set_enabled(&inst.dirs, &manifest, &e.project_id, false);
+            }
+            Ok::<_, String>(ups)
+        },
+        move |app, r| {
+            app::clear_busy(app);
+            match r {
+                Ok(ups) => {
+                    let reqs = vesper_mods::apply::update_requests(&ups);
+                    if !reqs.is_empty() {
+                        content::start_review(app, &shared2, reqs, app::ReviewOrigin::Updates, tf!("Update mods for {}", "Modları {} için güncelle", version));
+                    }
+                }
+                // No answer: nothing was turned off; the mods can be updated later from Mods.
+                Err(e) => toast(app, 1, t("Switched, but the mods were not checked", "Sürüm değişti ama modlar kontrol edilemedi"), &e),
+            }
+            content::load_content(app, &shared2);
+        },
+    );
 }
 
 fn refresh_runtimes(app: &AppWindow, shared: &Shared) {
@@ -660,6 +688,9 @@ fn java_download(app: &AppWindow, shared: &Shared) {
     );
 }
 
+/// The start-up check has shown the "new version" toast already.
+static UPDATE_TOLD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// Public releases (GitHub API base of the repository that publishes launcher builds).
 const RELEASES_API: &str = "https://api.github.com/repos/toprakeker/vesper-build";
 /// Where users read the changelog and download releases.
@@ -691,7 +722,9 @@ fn check_launcher_update(app: &AppWindow, shared: &Shared, quiet: bool) {
             let current = env!("CARGO_PKG_VERSION");
             let status = match r {
                 Ok(tag) if !tag.is_empty() && vesper_mods::fabric::compare(&tag, current) == Some(std::cmp::Ordering::Greater) => {
-                    if !quiet {
+                    // Also on the quiet start-up check (once per session): otherwise only
+                    // Settings > Updates ever said so.
+                    if !quiet || !UPDATE_TOLD.swap(true, std::sync::atomic::Ordering::Relaxed) {
                         toast(app, 2, &tf!("Vesper {} is available", "Vesper {} çıktı", tag), t("Get it from the releases page (Settings → Updates → Changelog).", "Sürümler sayfasından indir (Ayarlar → Güncellemeler → Değişiklikler)."));
                     }
                     tf!("Vesper {} is available (you have {}).", "Vesper {} çıktı (sende {} var).", tag, current)
@@ -776,6 +809,16 @@ fn import_pack(app: &AppWindow, shared: &Shared, path: String) {
         &weak,
         move || -> Result<String, String> {
             let idx = vesper_mods::mrpack::read_index(&p).map_err(|e| e.to_string())?;
+            // Vesper instances run Fabric: a Forge/NeoForge/Quilt pack would import but never start.
+            if !idx.dependencies.contains_key("fabric-loader")
+                && let Some(other) = ["forge", "neoforge", "quilt-loader"].iter().find(|k| idx.dependencies.contains_key(**k))
+            {
+                return Err(tf!("This pack is made for {}. Vesper runs Fabric packs only.", "Bu paket {} için yapılmış. Vesper yalnızca Fabric paketlerini çalıştırır.", match *other {
+                    "forge" => "Forge",
+                    "neoforge" => "NeoForge",
+                    _ => "Quilt",
+                }));
+            }
             let mut cfg = engine.new_config(&idx.name);
             cfg.game_version = idx.dependencies.get("minecraft").cloned().unwrap_or_else(|| "1.21.11".into());
             cfg.loader_version = idx.dependencies.get("fabric-loader").cloned();
@@ -783,11 +826,15 @@ fn import_pack(app: &AppWindow, shared: &Shared, path: String) {
             cfg.onboarded = true;
             let inst = engine.store().create(cfg).map_err(|e| e.to_string())?;
             let cancel = std::sync::atomic::AtomicBool::new(false);
-            vesper_mods::mrpack::import(&engine.http, &p, &inst.dirs, &cancel, &move |pr| {
+            let imported = vesper_mods::mrpack::import(&engine.http, &p, &inst.dirs, &cancel, &move |pr| {
                 let f = pr.fraction();
                 app::post(&weak2, move |app| app.global::<Launcher>().set_busy_progress(f));
-            })
-            .map_err(|e| e.to_string())?;
+            });
+            if let Err(e) = imported {
+                // No half-imported instance: it would only show up after the next start.
+                let _ = engine.store().delete(&inst.id);
+                return Err(e.to_string());
+            }
             Engine::mark_template_done(&inst);
             Ok(inst.id)
         },

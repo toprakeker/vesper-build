@@ -10,7 +10,7 @@ use std::rc::Rc;
 
 const LONG_NAME: &str = "Çağlayan Şövalyeleri — Iğdır Ünlü Öğrenci Sunucusu 2026 Sezonu";
 
-fn page(ui: &Ui, nav: &str, p: i32) {
+pub(super) fn page(ui: &Ui, nav: &str, p: i32) {
     if ui.app.get_page() != p {
         match nav {
             "Settings" | "Account" => {
@@ -31,7 +31,7 @@ fn page(ui: &Ui, nav: &str, p: i32) {
 }
 
 /// Closes every overlay the way a user would (Escape), then by state as a fallback.
-fn reset(ui: &Ui) {
+pub(super) fn reset(ui: &Ui) {
     for _ in 0..3 {
         ui.key(Key::Escape);
     }
@@ -100,7 +100,7 @@ fn crawl(ui: &Ui, state: &str, back: &dyn Fn(&Ui)) {
 
 /// Opens a settings section by clicking it in the sidebar; scrolls the sidebar when the item is
 /// below the fold (small windows).
-fn section(ui: &Ui, label: &str, idx: i32) {
+pub(super) fn section(ui: &Ui, label: &str, idx: i32) {
     if ui.find(label).is_none() {
         let (_, h) = ui.logical();
         for _ in 0..4 {
@@ -124,7 +124,7 @@ fn section(ui: &Ui, label: &str, idx: i32) {
 }
 
 /// Clicks a control in the settings body, scrolling it into view first (small windows).
-fn click_scrolling(ui: &Ui, label: &str) -> bool {
+pub(super) fn click_scrolling(ui: &Ui, label: &str) -> bool {
     let (w, h) = ui.logical();
     for _ in 0..5 {
         if ui.find(label).is_some() {
@@ -579,7 +579,7 @@ pub fn full(ui: &Ui, _frame: &Rc<RefCell<Vec<String>>>) {
     reset(ui);
 }
 
-fn readonly(p: &std::path::Path, on: bool) {
+pub(super) fn readonly(p: &std::path::Path, on: bool) {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -595,7 +595,7 @@ fn readonly(p: &std::path::Path, on: bool) {
     }
 }
 
-fn focus_dialog_field(ui: &Ui) {
+pub(super) fn focus_dialog_field(ui: &Ui) {
     let t = ui.tree();
     let sc = super::probe::scrim(&t);
     if let Some(f) = t.nodes.iter().enumerate().rev().find(|(i, n)| matches!(n.kind, super::probe::Kind::Input { .. }) && n.vis.area() > 10.0 && !super::probe::covered(&t, sc, *i)).map(|(_, n)| n.vis) {
@@ -604,7 +604,7 @@ fn focus_dialog_field(ui: &Ui) {
     }
 }
 
-fn search(ui: &Ui, q: &str) {
+pub(super) fn search(ui: &Ui, q: &str) {
     let t = ui.tree();
     let sc = super::probe::scrim(&t);
     if let Some(f) = t.nodes.iter().enumerate().find(|(i, n)| matches!(n.kind, super::probe::Kind::Input { .. }) && n.vis.area() > 10.0 && !super::probe::covered(&t, sc, *i)).map(|(_, n)| n.vis) {
@@ -618,7 +618,7 @@ fn search(ui: &Ui, q: &str) {
 }
 
 /// Tab through the page: which controls get focus and whether the focus is visible.
-fn keyboard_walk(ui: &Ui, state: &str) {
+pub(super) fn keyboard_walk(ui: &Ui, state: &str) {
     *ui.step.borrow_mut() = format!("keyboard {state}");
     let mut stops = Vec::new();
     let mut visible = 0;

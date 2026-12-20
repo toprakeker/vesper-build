@@ -15,9 +15,11 @@
 //!
 //! Options: `--only <config>`, `--config <name>` (child mode), `--no-crawl`, `--shots png|jpg|none`.
 
+mod align;
 mod fixes;
 mod mock;
 mod probe;
+mod qa;
 mod scenario;
 
 use crate::{AppWindow, Launcher};
@@ -47,20 +49,39 @@ pub struct Config {
     pub scale: f32,
     pub lang: &'static str,
     pub net: Net,
-    /// Full walk (every page and state) or the short error walk.
-    pub full: bool,
+    pub walk: Walk,
+}
+
+/// Which walk a configuration runs.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Walk {
+    /// Every page and state.
+    Full,
+    /// The short no-network / service-down walk.
+    Errors,
+    /// State, refresh, input and install edge cases (`scenario::qa`), plus idle/memory probes.
+    Qa,
+    /// The QA walk with every answer of the mock delayed (slow network).
+    QaSlow,
 }
 
 pub const CONFIGS: &[Config] = &[
-    Config { name: "1280x800", w: 1280, h: 800, scale: 1.0, lang: "en", net: Net::Mock, full: true },
-    Config { name: "1920x1080", w: 1920, h: 1080, scale: 1.0, lang: "en", net: Net::Mock, full: true },
-    Config { name: "1920x1080@150", w: 1920, h: 1080, scale: 1.5, lang: "en", net: Net::Mock, full: true },
-    Config { name: "1920x1080@200", w: 1920, h: 1080, scale: 2.0, lang: "en", net: Net::Mock, full: true },
-    Config { name: "min-size", w: 0, h: 0, scale: 1.0, lang: "en", net: Net::Mock, full: true },
-    Config { name: "1366x768@125-tr", w: 1366, h: 768, scale: 1.25, lang: "tr", net: Net::Mock, full: true },
-    Config { name: "1280x800-tr", w: 1280, h: 800, scale: 1.0, lang: "tr", net: Net::Mock, full: true },
-    Config { name: "offline", w: 1280, h: 800, scale: 1.0, lang: "en", net: Net::Offline, full: false },
-    Config { name: "modrinth-down", w: 1280, h: 800, scale: 1.0, lang: "en", net: Net::ModrinthDown, full: false },
+    Config { name: "1280x800", w: 1280, h: 800, scale: 1.0, lang: "en", net: Net::Mock, walk: Walk::Full },
+    Config { name: "1920x1080", w: 1920, h: 1080, scale: 1.0, lang: "en", net: Net::Mock, walk: Walk::Full },
+    Config { name: "1920x1080@150", w: 1920, h: 1080, scale: 1.5, lang: "en", net: Net::Mock, walk: Walk::Full },
+    Config { name: "1920x1080@200", w: 1920, h: 1080, scale: 2.0, lang: "en", net: Net::Mock, walk: Walk::Full },
+    Config { name: "min-size", w: 0, h: 0, scale: 1.0, lang: "en", net: Net::Mock, walk: Walk::Full },
+    Config { name: "1366x768@125-tr", w: 1366, h: 768, scale: 1.25, lang: "tr", net: Net::Mock, walk: Walk::Full },
+    Config { name: "1280x800-tr", w: 1280, h: 800, scale: 1.0, lang: "tr", net: Net::Mock, walk: Walk::Full },
+    Config { name: "offline", w: 1280, h: 800, scale: 1.0, lang: "en", net: Net::Offline, walk: Walk::Errors },
+    Config { name: "modrinth-down", w: 1280, h: 800, scale: 1.0, lang: "en", net: Net::ModrinthDown, walk: Walk::Errors },
+    // Deep QA walks (2026-12-20): small/large screens, both languages, slow network.
+    Config { name: "qa-900x520-tr", w: 0, h: 0, scale: 1.0, lang: "tr", net: Net::Mock, walk: Walk::Qa },
+    Config { name: "qa-1280x720", w: 1280, h: 720, scale: 1.0, lang: "en", net: Net::Mock, walk: Walk::Qa },
+    Config { name: "qa-2560x1440", w: 2560, h: 1440, scale: 1.0, lang: "en", net: Net::Mock, walk: Walk::Qa },
+    Config { name: "qa-2560x1440@200-tr", w: 2560, h: 1440, scale: 2.0, lang: "tr", net: Net::Mock, walk: Walk::Qa },
+    Config { name: "qa-1920x1080@150-tr", w: 1920, h: 1080, scale: 1.5, lang: "tr", net: Net::Mock, walk: Walk::Qa },
+    Config { name: "qa-slow", w: 1280, h: 800, scale: 1.0, lang: "en", net: Net::Mock, walk: Walk::QaSlow },
 ];
 
 // ---------------------------------------------------------------- platform
@@ -419,7 +440,8 @@ impl Ui {
         let (w, h) = self.phys();
         let t = self.tree();
         let frame = Frame { px: &buf, w: w as usize, h: h as usize, scale: self.cfg.scale };
-        let found = probe::check(&t, &frame, name);
+        let mut found = probe::check(&t, &frame, name);
+        found.extend(align::check(&t, &frame, name));
         let fails = found.iter().filter(|f| f.severity == "fail").count();
         if fails > 0 {
             eprintln!("[{}] {name}: {fails} failing checks", self.cfg.name);
@@ -559,6 +581,15 @@ fn run_child(out: &Path, cfg: Config, shots: &str, crawl: bool) -> Result<(), Bo
     {
         m.state.modrinth_down.store(true, std::sync::atomic::Ordering::Relaxed);
     }
+    if let Some(m) = &mock
+        && matches!(cfg.walk, Walk::Qa | Walk::QaSlow)
+    {
+        // Set before the launcher starts: its quiet start-up update check sees a newer release.
+        m.state.update_available.store(true, std::sync::atomic::Ordering::Relaxed);
+        if cfg.walk == Walk::QaSlow {
+            m.state.delay_ms.store(700, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
     sandbox_env(&home, &cfg, mock.as_ref().map(|m| m.base.as_str()));
     crate::system::record_side_effects();
 
@@ -617,10 +648,10 @@ fn run_child(out: &Path, cfg: Config, shots: &str, crawl: bool) -> Result<(), Bo
     let fe2 = frame_events.clone();
     let started = Instant::now();
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        if cfg.full {
-            scenario::full(&ui, &fe2);
-        } else {
-            scenario::errors(&ui);
+        match cfg.walk {
+            Walk::Full => scenario::full(&ui, &fe2),
+            Walk::Errors => scenario::errors(&ui),
+            Walk::Qa | Walk::QaSlow => qa::run(&ui),
         }
     }));
     if let Err(p) = result {

@@ -146,7 +146,12 @@ fn fetch_icons_for_manifest(app: &AppWindow, shared: &Shared) {
 }
 
 pub fn set_tab(app: &AppWindow, shared: &Shared, tab: i32) {
-    app.global::<Launcher>().set_content_tab(tab);
+    let l = app.global::<Launcher>();
+    // The filter is typed for one list; carried over it hid everything on the next tab.
+    if l.get_content_tab() != tab {
+        l.set_content_filter(ss(""));
+    }
+    l.set_content_tab(tab);
     match tab {
         0..=2 => push_content(app, &shared.borrow()),
         3 => load_worlds(app, shared),
@@ -265,12 +270,19 @@ pub fn update_all(app: &AppWindow, shared: &Shared) {
 pub fn open_browser(app: &AppWindow, shared: &Shared) {
     let l = app.global::<Launcher>();
     let tab = l.get_content_tab();
-    if tab <= 2 {
+    // The cached results belong to the kind they were searched for: opening from another tab
+    // (Resource packs after Mods) must search again, not show mods under the "Resource packs" pill.
+    let kind_changed = tab <= 2 && tab != l.get_browser_kind();
+    if kind_changed {
         l.set_browser_kind(tab);
+        l.set_browse_page(0);
     }
     l.set_browser_open(true);
-    if shared.borrow().browse_hits.is_empty() {
+    if kind_changed || shared.borrow().browse_hits.is_empty() {
         search(app, shared);
+    } else {
+        // Installed badges follow what was installed or removed since the last search.
+        push_browse(app, &shared.borrow());
     }
 }
 
@@ -298,7 +310,9 @@ pub fn search(app: &AppWindow, shared: &Shared) {
         query: l.get_browser_query().to_string(),
         kind: ContentKind::from_index(l.get_browser_kind()),
         target: engine::target_of(&inst.config),
-        offset: page * 20,
+        // "Load more" continues after what is already listed: two quick clicks (page += 2 before
+        // the debounced search runs) must not skip a page.
+        offset: if page == 0 { 0 } else { st.browse_hits.len() as u32 },
         limit: 20,
         index: ["relevance", "downloads", "newest", "updated"][l.get_browser_sort().clamp(0, 3) as usize].into(),
     };
@@ -329,6 +343,11 @@ pub fn search(app: &AppWindow, shared: &Shared) {
                     push_browse(app, &st);
                     drop(st);
                     fetch_browse_icons(app, &shared2);
+                }
+                // With results on screen the error state is hidden: say it in a toast instead.
+                Err(e) if !st.browse_hits.is_empty() => {
+                    drop(st);
+                    toast(app, 1, t("Could not load more results", "Daha fazla sonuç yüklenemedi"), &e.to_string());
                 }
                 Err(e) => l.set_browse_error(ss(crate::app::explain_error(&e.to_string()))),
             }
@@ -395,6 +414,7 @@ pub fn select_hit(app: &AppWindow, shared: &Shared, i: i32) {
     let engine = st.engine.clone();
     drop(st);
     l.set_versions_loading(true);
+    l.set_versions_error(ss(""));
     l.set_versions(ModelRc::new(VecModel::from(Vec::<VersionOption>::new())));
     let shared2 = crate::UiShared;
     let pid = hit.project_id.clone();
@@ -402,10 +422,11 @@ pub fn select_hit(app: &AppWindow, shared: &Shared, i: i32) {
         &app.as_weak(),
         move || {
             let kind = ContentKind::from_project_type(&hit.project_type);
-            let mut v = engine.api().project_versions(&hit.project_id, kind, &engine::target_of(&inst.config)).unwrap_or_default();
+            // A failed request is not "no version for your Minecraft version": keep the error.
+            let mut v = engine.api().project_versions(&hit.project_id, kind, &engine::target_of(&inst.config)).map_err(|e| e.to_string())?;
             v.retain(|x| x.fits(&engine::target_of(&inst.config), kind));
             v.sort_by(|a, b| b.date_published.cmp(&a.date_published));
-            v
+            Ok::<_, String>(v)
         },
         move |app, versions| {
             let mut st = shared2.borrow_mut();
@@ -413,6 +434,15 @@ pub fn select_hit(app: &AppWindow, shared: &Shared, i: i32) {
             if st.browse_hits.get(l.get_browse_selected().max(0) as usize).map(|h| h.project_id.as_str()) != Some(pid.as_str()) {
                 return;
             }
+            let versions = match versions {
+                Ok(v) => v,
+                Err(e) => {
+                    l.set_versions_error(ss(crate::app::explain_error(&e)));
+                    l.set_versions_loading(false);
+                    st.versions.clear();
+                    return;
+                }
+            };
             let best = vesper_mods::api::pick_version(&versions, &engine::target_of(&st.current().map(|i| i.config.clone()).unwrap_or_default()), ContentKind::Mod)
                 .map(|b| b.id.clone());
             let opts: Vec<VersionOption> = versions

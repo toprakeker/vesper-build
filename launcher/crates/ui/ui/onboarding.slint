@@ -39,7 +39,9 @@ component PresetCard inherits Rectangle {
                 spacing: 6px * root.s;
                 Text { text: root.p.title; font-weight: Tokens.font-weight-semibold; font-size: 14px * root.s; color: root.p.available ? Tokens.color-text : Theme.text-muted; overflow: elide; }
             }
-            Text { text: root.p.available ? root.p.description : root.p.note; font-size: 12px * root.s; color: root.p.available ? Theme.text-muted : Tokens.color-warning; wrap: word-wrap; overflow: elide; height: 12px * root.s * 1.35 * 2; }
+            // Up to two lines; a one-line blurb keeps the column centred on the icon and checkbox
+            // (a fixed two-line box pushed the text 8 px above them).
+            Text { text: root.p.available ? root.p.description : root.p.note; font-size: 12px * root.s; color: root.p.available ? Theme.text-muted : Tokens.color-warning; wrap: word-wrap; overflow: elide; max-height: 12px * root.s * 1.35 * 2; }
         }
         VerticalLayout {
             alignment: center;

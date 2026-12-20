@@ -19,6 +19,12 @@ pub struct MockState {
     pub mc_login_refusals: AtomicU32,
     token_polls: AtomicU32,
     pub requests: Mutex<Vec<String>>,
+    /// Every answer waits this long (slow network).
+    pub delay_ms: AtomicU32,
+    /// GitHub reports a newer launcher release (update available).
+    pub update_available: AtomicBool,
+    /// Modrinth's version lists fail (the search still works).
+    pub versions_down: AtomicBool,
 }
 
 pub struct Mock {
@@ -70,6 +76,10 @@ fn serve(stream: TcpStream, st: &MockState, me: &str) -> std::io::Result<()> {
     reader.read_exact(&mut body)?;
     let body = String::from_utf8_lossy(&body).into_owned();
     st.requests.lock().unwrap().push(format!("{method} {target}"));
+    let delay = st.delay_ms.load(Ordering::Relaxed);
+    if delay > 0 {
+        std::thread::sleep(std::time::Duration::from_millis(delay as u64));
+    }
     let (status, ctype, bytes) = route(st, me, &method, &target, &body);
     let mut out = stream;
     let reason = match status {
@@ -128,6 +138,7 @@ fn corpus(kind: &str) -> Vec<(String, String, String)> {
         ("long-name".into(), "Extremely Long Project Name That Keeps Going Well Past Any Reasonable Width For A Row".into(), "A description that is also far longer than usual so that it has to wrap onto a second line and then get cut off with an ellipsis instead of pushing the layout around.".into()),
         ("turkce".into(), "Türkçe Arayüz Çevirisi — Şık, Ölçekli, Iğdır Ğüşİöç".into(), "Oyunun menülerini Türkçeye çevirir; özel karakterler: ç ğ ı İ ö ş ü Ç Ğ Ö Ş Ü.".into()),
         ("emoji".into(), "Emoji ✨ Pack 日本語".into(), "Mixed scripts: 日本語, العربية, ελληνικά.".into()),
+        ("broken-download".into(), "Broken Download".into(), "Its file is not served (install failure).".into()),
     ];
     for i in v.len()..57 {
         v.push((format!("{kind}-filler-{i}"), format!("Filler {kind} {i}"), format!("Placeholder project number {i} for paging.")));
@@ -305,7 +316,7 @@ fn route(st: &MockState, me: &str, method: &str, target: &str, body: &str) -> (u
             let ids: Vec<String> = serde_json::from_str(q.get("ids").map(String::as_str).unwrap_or("[]")).unwrap_or_default();
             let mut out = Vec::new();
             for id in ids {
-                for s in KNOWN.iter().map(|s| s.to_string()).chain(["sodium", "iris", "zoomify", "modmenu", "long-name", "turkce", "emoji"].map(String::from)) {
+                for s in KNOWN.iter().map(|s| s.to_string()).chain(["sodium", "iris", "zoomify", "modmenu", "long-name", "turkce", "emoji", "broken-download"].map(String::from)) {
                     for n in 0..3 {
                         let v = version(me, &s, n);
                         if v["id"] == serde_json::Value::String(id.clone()) {
@@ -320,6 +331,9 @@ fn route(st: &MockState, me: &str, method: &str, target: &str, body: &str) -> (u
             let mut it = rest.split('/');
             let slug = slug_of(it.next().unwrap_or(""));
             if it.next() == Some("version") {
+                if st.versions_down.load(Ordering::Relaxed) {
+                    return json(503, serde_json::json!({ "error": "service_unavailable" }));
+                }
                 if slug == "modernfix" {
                     return json(200, serde_json::json!([]));
                 }
@@ -336,6 +350,9 @@ fn route(st: &MockState, me: &str, method: &str, target: &str, body: &str) -> (u
     if path.starts_with("/cdn.modrinth.com/data/") {
         let file = path.rsplit('/').next().unwrap_or("x.jar");
         let slug = file.rsplit_once('-').map(|(s, _)| s).unwrap_or(file);
+        if slug.starts_with("broken-download") {
+            return json(503, serde_json::json!({ "error": "cdn down" }));
+        }
         return (200, "application/java-archive", jar(slug));
     }
     // ---- Mojang version list (game files beyond it are not served: Play ends in an error state) ----
@@ -348,6 +365,10 @@ fn route(st: &MockState, me: &str, method: &str, target: &str, body: &str) -> (u
     }
     // ---- GitHub releases (launcher update check) ----
     if path.starts_with("/api.github.com/") {
+        if st.update_available.load(Ordering::Relaxed) {
+            let rel = serde_json::json!({ "tag_name": "v9.9.0", "name": "Vesper 9.9.0", "html_url": "https://github.com/x/releases/v9.9.0" });
+            return json(200, if path.ends_with("/latest") { rel } else { serde_json::json!([rel]) });
+        }
         return json(404, serde_json::json!({ "message": "Not Found" }));
     }
     // ---- Microsoft / Xbox / Minecraft sign-in ----

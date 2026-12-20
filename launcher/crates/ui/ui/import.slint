@@ -4,7 +4,7 @@
 
 import { Tokens } from "tokens.slint";
 import { Theme, Launcher } from "state.slint";
-import { Icons, Icon, SecondaryButton, Skeleton } from "widgets.slint";
+import { Icons, Icon, SecondaryButton, Skeleton, FocusRing } from "widgets.slint";
 import { AccentButton, Modal, Caps, Checkbox, Badge, Segmented, TextField, ProgressBar, Spinner } from "controls.slint";
 import { ImportLauncher, ImportSource, ImportRow } from "data.slint";
 
@@ -46,6 +46,8 @@ component LauncherItem inherits Rectangle {
         }
     }
     t := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    // Keyboard: Tab reaches the launcher list too (it had no focus stop).
+    FocusRing { activate => { root.clicked(); } }
 }
 
 component SourceRow inherits Rectangle {
@@ -81,6 +83,7 @@ component SourceRow inherits Rectangle {
         VerticalLayout { alignment: center; Icon { icon: Icons.chevron-right; size: 18px * root.s; color: t.has-hover ? Tokens.color-text : Theme.text-muted; } }
     }
     t := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    FocusRing { activate => { root.clicked(); } }
 }
 
 component ReviewRow inherits Rectangle {
