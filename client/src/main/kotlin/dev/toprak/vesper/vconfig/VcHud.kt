@@ -98,7 +98,7 @@ internal fun HudPage(st: VcState) {
     val huds = remember(st.revision) { Huds.all() }
     Row(verticalAlignment = Alignment.CenterVertically) {
         VcButton("Edit layout", VcIcons.move, primary = true, enabled = mc.level != null) {
-            mc.schedule { mc.setScreen(VcHudScreen()) }
+            mc.schedule { VcHudScreen.openFrom(mc.screen) }
         }
         Spacer(Modifier.width(S.md))
         VcButton("OneConfig HUD editor", VcIcons.external, enabled = mc.level != null) { mc.schedule { OcHooks.openClassicHudEditor() } }
@@ -228,7 +228,10 @@ internal object HudGeom {
  * +/- scale it, R resets it, H hides it. Positions are written with OneConfig's own `Hud.setAbsolutePosition`
  * (section + relative offsets, so they survive GUI scale and window changes) and saved through ConfigManager.
  */
-class VcHudScreen : ComposeScreen(RenderMode.ON_DEMAND, VesperOptions) {
+class VcHudScreen(
+    /** Where VesperConfig goes back to after the editor (the pause menu, the Vesper menu): 0.5.3 dropped it. */
+    private val vcParent: net.minecraft.client.gui.screens.Screen? = null,
+) : ComposeScreen(RenderMode.ON_DEMAND, VesperOptions) {
     /**
      * Where a snapped element's frame must end up (GUI units, null = that axis didn't snap). OneConfig re-lays the
      * element out when it draws (centred sections round half units), so the frame can land a unit off the guide;
@@ -259,7 +262,7 @@ class VcHudScreen : ComposeScreen(RenderMode.ON_DEMAND, VesperOptions) {
 
     override fun onClose() {
         val mc = Minecraft.getInstance()
-        mc.schedule { mc.setScreen(VcScreen(VcSection.HUD)) }
+        mc.schedule { mc.setScreen(VcScreen(VcSection.HUD, vcParent)) }
     }
 
     override fun isPauseScreen(): Boolean = false
@@ -284,6 +287,13 @@ class VcHudScreen : ComposeScreen(RenderMode.ON_DEMAND, VesperOptions) {
     }
     fun reset(h: Hud) { HudGeom.reset(h); Huds.save(h); revision++ }
     fun toggleHidden(h: Hud) { h.hidden = !h.hidden; Huds.save(h); revision++ }
+
+    companion object {
+        /** The editor from VesperConfig's HUD page: Done comes back to that page, and its Esc to where it was opened from. */
+        fun openFrom(current: net.minecraft.client.gui.screens.Screen?) {
+            Minecraft.getInstance().setScreen(VcHudScreen((current as? VcScreen)?.parent))
+        }
+    }
 }
 
 internal data class Guide(val vertical: Boolean, val at: Float)

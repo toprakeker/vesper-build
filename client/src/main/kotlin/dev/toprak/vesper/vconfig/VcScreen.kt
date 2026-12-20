@@ -121,8 +121,13 @@ class VcState {
  * VesperConfig: Vesper's own settings screen, a frontend over OneConfig's config data (see [Oc]). Opened by
  * OneConfig's menu key (Right Shift by default, see [OcHooks]), from the Vesper menus and from `/vesper`.
  */
-class VcScreen(initial: VcSection = VcSection.MODS, private val parent: net.minecraft.client.gui.screens.Screen? = null) : ComposeScreen(RenderMode.ON_DEMAND, VesperOptions) {
-    val st = VcState().apply { section = initial }
+class VcScreen(
+    initial: VcSection = VcSection.MODS,
+    internal val parent: net.minecraft.client.gui.screens.Screen? = null,
+    state: VcState? = null,
+) : ComposeScreen(RenderMode.ON_DEMAND, VesperOptions) {
+    val st = state ?: VcState().apply { section = initial }
+    private var sizedAt: Pair<Int, Int>? = null
     internal var appear by mutableFloatStateOf(0f)
 
     /** True while a text field or the key recorder has the keyboard (the menu key must not close the screen). */
@@ -139,6 +144,7 @@ class VcScreen(initial: VcSection = VcSection.MODS, private val parent: net.mine
 
     override fun init() {
         super.init()
+        sizedAt = client.window.width to client.window.height
         if (st.mods.isEmpty()) st.reloadMods()
         runCatching { KeybindManager.addInputCapture(capture) }
         VcHarness.screenOpened(this)
@@ -152,7 +158,23 @@ class VcScreen(initial: VcSection = VcSection.MODS, private val parent: net.mine
         OcHooks.apply()
     }
 
-    override fun isPauseScreen(): Boolean = false
+    /** Pauses singleplayer like OneConfig's own screen (0.5.3 let the world run on behind "Mod settings"). */
+    override fun isPauseScreen(): Boolean = true
+
+    /**
+     * Resized while open (window drag, a GUI-scale step): the panel kept a stale size, 430 x 224 px in an 854 x 480
+     * window with the page title broken into single letters (QA 2026-12-20); the numbers fit constraints taken at the
+     * old density and drawn at the new one. PolyCompose resizes the scene without calling init(), and a fresh screen
+     * lays out right, so a size change hands over to a new screen with the same state (page, mod, search).
+     */
+    override fun resize(width: Int, height: Int) {
+        super.resize(width, height)
+        val size = client.window.width to client.window.height
+        if (sizedAt != null && sizedAt != size && st.recording == null) {
+            sizedAt = size
+            client.schedule { if (client.screen === this) client.setScreen(VcScreen(st.section, parent, st)) }
+        }
+    }
 
     override fun blurAlpha(): Float = (if (client.level != null) 1f else 0.6f) * appear.coerceIn(0f, 1f)
 

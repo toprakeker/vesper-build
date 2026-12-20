@@ -61,14 +61,17 @@ internal object QaTour {
     }
 
     // --------------------------------------------------------------------------------------------- helpers
-    private var tag = "boot"
+    internal var tag = "boot"
 
     /** Screenshot named after the window size / scale / language at the moment it is taken. */
-    private fun Suite.shotQ(page: String, settleMs: Long = 900) = act("shot-$page") { listOf("sleep ${settleMs / 1000.0}", "shot qa-$tag-$page") }
+    internal fun Suite.shotQ(page: String, settleMs: Long = 900) = act("shot-$page") { listOf("sleep ${settleMs / 1000.0}", "shot qa-$tag-$page") }
 
     /** Resize the game window (GLFW), then remember where it sits so moves land on it. */
-    private fun Suite.resize(w: Int, h: Int) {
+    internal fun Suite.resize(w: Int, h: Int) {
         step("qa-resize-${w}x$h") { mc ->
+            // before the resize: the new layout reports fresh bounds (clearing after the wait threw them away again,
+            // so a page resized while open looked unclickable)
+            Harness.clearBounds("")
             runCatching { mc.window.setWindowed(w, h); GLFW.glfwSetWindowPos(mc.window.handle(), 0, 0) }.onFailure { info("qa-resize", "setWindowed failed: ${it.message}") }
         }
         waitMs(2500)
@@ -79,25 +82,24 @@ internal object QaTour {
             info("qa-window", "asked ${w}x$h, got ${mc.window.width}x${mc.window.height} at ${x[0]},${y[0]} gui ${mc.window.guiScale}")
             meta("window ${mc.window.width} ${mc.window.height} ${x[0]} ${y[0]}")
             tag = "${mc.window.width}x${mc.window.height}"
-            Harness.clearBounds("") // every control reports its bounds again at the new size
         }
     }
 
-    private fun Suite.toMenu() {
+    internal fun Suite.toMenu() {
         step("qa-to-menu") { mc -> Vesper.open(mc) } // always a fresh menu: its controls report their bounds again
         waitMs(1800)
     }
 
-    private fun Suite.open(name: String, make: (Minecraft) -> net.minecraft.client.gui.screens.Screen) {
+    internal fun Suite.open(name: String, make: (Minecraft) -> net.minecraft.client.gui.screens.Screen) {
         step("qa-open-$name") { mc -> mc.setScreen(make(mc)) }
         waitMs(1800)
     }
 
-    private fun vanillaButton(s: net.minecraft.client.gui.screens.Screen, vararg keys: String): AbstractWidget? =
+    internal fun vanillaButton(s: net.minecraft.client.gui.screens.Screen, vararg keys: String): AbstractWidget? =
         Screens.getButtons(s).firstOrNull { w -> (w.message.contents as? TranslatableContents)?.key in keys && w.visible }
 
     /** Clicks a vanilla widget by real input (GUI coordinates * scale + window origin). */
-    private fun Suite.clickWidget(mc: Minecraft, w: AbstractWidget?): List<String> {
+    internal fun Suite.clickWidget(mc: Minecraft, w: AbstractWidget?): List<String> {
         w ?: return listOf("log no widget")
         val s = mc.window.guiScale
         val x = ((w.x + w.width / 2.0) * s).toInt() + originX; val y = ((w.y + w.height / 2.0) * s).toInt() + originY
@@ -132,11 +134,12 @@ internal object QaTour {
         for (l in langs) langTour(l)
         if (langs.isNotEmpty()) setLang("en_us")
         if (world) worldPart()
+        QaDeep.plan(this)
         quit()
     }
 
-    private var bootW = 1920
-    private var bootH = 1080
+    internal var bootW = 1920
+    internal var bootH = 1080
     private fun Suite.resize0() {
         step("qa-origin") { mc ->
             bootW = mc.window.width; bootH = mc.window.height

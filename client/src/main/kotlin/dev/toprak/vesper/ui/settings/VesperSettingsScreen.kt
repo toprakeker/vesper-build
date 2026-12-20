@@ -52,6 +52,7 @@ import dev.toprak.vesper.ui.Icons
 import dev.toprak.vesper.ui.LineIcon
 import dev.toprak.vesper.ui.kit.Choice
 import dev.toprak.vesper.ui.kit.EmptyState
+import dev.toprak.vesper.ui.kit.ForgetOnDispose
 import dev.toprak.vesper.ui.kit.Kind
 import dev.toprak.vesper.ui.kit.PI
 import dev.toprak.vesper.ui.kit.PageId
@@ -151,6 +152,28 @@ class VesperSettingsScreen(parent: Screen?) : VesperPage(parent, ScreenSwaps.Kin
 
     private fun keyOf(w: AbstractWidget): String? = (w.message.contents as? TranslatableContents)?.key
 
+    /**
+     * The mod that added a button to Options, from the widget's package (gg.essential.* -> Essential). Labels some mods
+     * draw themselves come through as an empty string or a raw key ("<essential_settings>"): those rows read
+     * "Icon button" / "<essential_settings>" in 0.5.3.
+     */
+    private fun ownerOf(w: AbstractWidget): String? = runCatching {
+        val parts = w.javaClass.name.lowercase().split('.', '$').toSet()
+        net.fabricmc.loader.api.FabricLoader.getInstance().allMods.map { it.metadata }
+            .filter { it.id.length >= 4 && it.id !in setOf("minecraft", "java", "fabricloader", "fabric-api") }
+            .firstOrNull { m -> m.id.replace('-', '_') in parts || m.id.replace("-", "") in parts }?.name
+    }.getOrNull()
+
+    private fun otherLabel(w: AbstractWidget): String {
+        val raw = w.message.string.trim()
+        val unreadable = raw.isEmpty() || (raw.startsWith("<") && raw.endsWith(">"))
+        if (!unreadable) return raw
+        return ownerOf(w)?.let { "$it settings" } ?: "Button from another mod"
+    }
+
+    private fun isDifficultyButton(w: AbstractWidget): Boolean = client.level != null &&
+        (keyOf(w) == "narrator.button.difficulty_lock" || (w as? net.minecraft.client.gui.components.CycleButton<*>)?.value is net.minecraft.world.Difficulty)
+
     /** Presses the hidden OptionsScreen's button with [key] (or opens the classic screen if there is none). */
     private fun pressVanilla(key: String) {
         val b = hiddenButtons.firstOrNull { keyOf(it) == key } as? AbstractButton
@@ -171,8 +194,10 @@ class VesperSettingsScreen(parent: Screen?) : VesperPage(parent, ScreenSwaps.Kin
 
     private fun sections(): List<Section> {
         val o = gameOptions
-        val other = hiddenButtons.filter { it is AbstractButton && it.visible && keyOf(it) !in vanillaKeys }
-        return listOf(
+        // the in-world difficulty button (its key is the generic "%s: %s") and its lock live in the World section now;
+        // under Other they read "Difficulty: Peaceful · Added by another mod" with an Open button that cycled it
+        val other = hiddenButtons.filter { it is AbstractButton && it.visible && keyOf(it) !in vanillaKeys && !isDifficultyButton(it) }
+        return worldSection() + listOf(
             Section("video", "Video", PI.monitor, opts(
                 o.graphicsPreset(), o.renderDistance(), o.simulationDistance(), o.framerateLimit(), o.enableVsync(), o.fullscreen(),
                 o.guiScale(), o.gamma(), o.fov(), o.bobView(), o.cloudStatus(), o.particles(), o.entityShadows(), o.entityDistanceScaling(),
@@ -218,7 +243,7 @@ class VesperSettingsScreen(parent: Screen?) : VesperPage(parent, ScreenSwaps.Kin
             Section("motion", "Motion blur", PI.eye, motionBlurItems()),
             // the two links first: under 13 switches they sat below the fold, where nobody found VesperConfig
             Section("vesper", "Vesper", PI.sparkle, listOf(
-                Item.Link("Mod settings (VesperConfig)", "Every mod's options, HUD editor, keybinds and profiles. Right Shift opens it anywhere.", Icons.puzzle) {
+                Item.Link("Mod settings (VesperConfig)", "Every mod's options, HUD editor, keybinds and profiles. ${dev.toprak.vesper.vconfig.OcHooks.keyName()} opens it anywhere.", Icons.puzzle) {
                     lastSection = section; later { dev.toprak.vesper.vconfig.VcScreen.open(parent = this) }
                 },
                 Item.Link("Accounts", "Switch the signed-in account.", Icons.users) {
@@ -226,12 +251,48 @@ class VesperSettingsScreen(parent: Screen?) : VesperPage(parent, ScreenSwaps.Kin
                 },
             ) + vesperFlags() + Item.Note("Vesper ${Vesper.version()}", "Fabric 1.21.11")),
             Section("other", "Other", PI.grid,
-                other.map { w -> Item.Link(w.message.string.ifBlank { "Icon button" }, if (w.message.string.isBlank()) "Added by another mod, without a label" else "Added by another mod", Icons.puzzle) { (w as AbstractButton).let { b -> lastSection = section; later { b.onPress(KeyEvent(257, 0, 0)) } } } } +
+                other.map { w -> Item.Link(otherLabel(w), "Added by ${ownerOf(w) ?: "another mod"}", Icons.puzzle) { (w as AbstractButton).let { b -> lastSection = section; later { b.onPress(KeyEvent(257, 0, 0)) } } } } +
                     listOf(
                         Item.Link("Classic options", "The game's own Options screen, with every button mods add to it.", Icons.appWindow) { classic() },
                         Item.Link("Credits & attribution", "Who made the game.", Icons.info) { pressVanilla("options.credits_and_attribution") },
                     )),
         )
+    }
+
+    /**
+     * In a world: the world's difficulty (and its lock), which vanilla's in-world Options screen has at the top. 0.5.3
+     * left both out (its key was filtered from "Other" as covered), so the hub opened from the pause menu had no way
+     * to change difficulty except Classic options.
+     */
+    private fun worldSection(): List<Section> {
+        val level = client.level ?: return emptyList()
+        val data = level.levelData
+        val diffs = net.minecraft.world.Difficulty.entries
+        val local = client.isLocalServer
+        val editable = local && !data.isHardcore && !data.isDifficultyLocked
+        val note = when {
+            data.isHardcore -> "Hardcore worlds are always on Hard."
+            data.isDifficultyLocked -> "Locked for this world."
+            !local -> "Set by the server."
+            else -> "How hard mobs hit and how fast you get hungry."
+        }
+        val items = mutableListOf<Item>(Item.Pick("Difficulty", note, diffs.map { it.displayName.string }, { diffs.indexOf(level.difficulty) }, set@{ i ->
+            if (!editable) return@set
+            val d = diffs[i]
+            client.connection?.send(net.minecraft.network.protocol.game.ServerboundChangeDifficultyPacket(d))
+            // shown at once; the server's answer sets the same value again
+            runCatching { (data as net.minecraft.client.multiplayer.ClientLevel.ClientLevelData).setDifficulty(d) }
+        }))
+        if (editable) items += Item.Link("Lock difficulty", "Keeps this world on its current difficulty for good.", dev.toprak.vesper.vconfig.VcIcons.lock) {
+            lastSection = section
+            later {
+                client.setScreen(net.minecraft.client.gui.screens.ConfirmScreen({ ok ->
+                    if (ok) client.connection?.send(net.minecraft.network.protocol.game.ServerboundLockDifficultyPacket(true))
+                    client.setScreen(this)
+                }, Component.translatable("difficulty.lock.title"), Component.translatable("difficulty.lock.question", level.difficulty.displayName)))
+            }
+        }
+        return listOf(Section("world", "World", PI.map, items))
     }
 
     private fun motionBlurItems(): List<Item> {
@@ -286,7 +347,9 @@ class VesperSettingsScreen(parent: Screen?) : VesperPage(parent, ScreenSwaps.Kin
             Row(Modifier.fillMaxSize()) {
                 // sidebar: sections with line icons, active row = raised neutral pill (STYLE-NOTES §2)
                 Panel(Modifier.width(if (compact) 190.dp else 236.dp).fillMaxHeight(), padding = if (compact) S.sm else S.md, id = "settings-sidebar") {
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    // 13 sections don't fit a 480 px window: the cut-off last row needs the same scroll thumb as the lists
+                    val sideScroll = rememberScrollState()
+                    Column(Modifier.fillMaxSize().scrollThumb(sideScroll).verticalScroll(sideScroll)) {
                         for (sct in all) SideItem(sct, sct.id == current.id && query.isBlank(), compact) { section = sct.id; query = "" }
                     }
                 }
@@ -427,6 +490,7 @@ class VesperSettingsScreen(parent: Screen?) : VesperPage(parent, ScreenSwaps.Kin
 
     @Composable
     private fun Line(title: String, body: String?, id: String? = null, control: @Composable () -> Unit) {
+        ForgetOnDispose(id)
         val density = LocalDensity.current.density
         Row(
             Modifier.fillMaxWidth().padding(vertical = 9.dp)

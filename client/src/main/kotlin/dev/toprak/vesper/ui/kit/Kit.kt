@@ -212,6 +212,7 @@ fun VButton(
     label: String, onClick: () -> Unit, kind: Kind = Kind.SECONDARY, icon: LineIcon? = null, compact: Boolean = false,
     enabled: Boolean = true, modifier: Modifier = Modifier, id: String? = null, fill: Boolean = false,
 ) {
+    ForgetOnDispose(id ?: "btn-$label")
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
     val focused by source.collectIsFocusedAsState()
@@ -246,19 +247,24 @@ fun VButton(
             Spacer(Modifier.width(if (compact) 6.dp else 8.dp))
         }
         BasicText(label, style = textStyle(if (compact) 12.sp else 13.5.sp, fg, if (kind == Kind.PRIMARY) FontWeight.SemiBold else FontWeight.Medium, family = T.display), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // optical centring of the play triangle (see PrimaryButton): with it, Join server / Play sat ~3 px right of
+        // centre at 1080p; a trailing gap of twice the shift pulls the centred group back
+        if (icon === Icons.playSolid) Spacer(Modifier.width(3.dp))
     }
 }
 
 /** Round icon-only button with a hover label (icon-only controls still say what they do). */
 @Composable
 fun RoundIcon(icon: LineIcon, label: String, compact: Boolean, onClick: () -> Unit, enabled: Boolean = true, id: String? = null, active: Boolean = false) {
+    ForgetOnDispose(id ?: "icon-$label")
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
     val focused by source.collectIsFocusedAsState()
     val pressed by source.collectIsPressedAsState()
     val lit by animateFloatAsState(if ((hovered || focused || active) && enabled) 1f else 0f, M.hover())
     val press by animateFloatAsState(if (pressed) M.PRESS_SCALE else 1f, M.press())
-    val d = if (compact) 32.dp else 36.dp
+    // 38 dp like the search field and buttons next to it in the toolbar (36 dp left the circles 3 px short at 1080p)
+    val d = if (compact) 32.dp else 38.dp
     val density = LocalDensity.current.density
     Box(contentAlignment = Alignment.TopCenter) {
         Box(
@@ -545,16 +551,18 @@ fun UnderlineTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, 
             val active = i == selected
             val lit by animateFloatAsState(if (hovered || focused || active) 1f else 0f, M.hover())
             val under by animateFloatAsState(if (active) 1f else 0f, M.page())
-            Column(
+            // the label is centred in the tab and the underline hangs in its bottom padding (like the page nav): as a
+            // Column item it pushed the label ~4 px above the toolbar's centre line (Create world, 854x480)
+            Box(
                 Modifier.clip(RoundedCornerShape(R.sm))
                     .then(if (id != null) Modifier.onGloballyPositioned { Harness.cardBounds("$id-$i", it.boundsInRoot(), density) } else Modifier)
                     .then(if (focused) Modifier.border(2.dp, C.focus, RoundedCornerShape(R.sm)) else Modifier)
                     .clickable(interactionSource = source, indication = null) { onSelect(i) }
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
             ) {
                 BasicText(label, style = textStyle(if (compact) 13.sp else 15.sp, lerpColor(C.textMuted, C.text, lit), if (active) FontWeight.SemiBold else FontWeight.Medium, family = T.display))
-                Spacer(Modifier.height(5.dp))
-                Box(Modifier.width(22.dp).height(2.5.dp).graphicsLayer { scaleX = under; alpha = under; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }
+                Box(Modifier.align(Alignment.BottomStart).offset(y = 6.dp).width(22.dp).height(2.5.dp)
+                    .graphicsLayer { scaleX = under; alpha = under; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }
                     .background(C.accent, RoundedCornerShape(50)))
             }
         }

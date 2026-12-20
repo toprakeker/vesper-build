@@ -73,28 +73,32 @@ internal object Perf {
 
 class VesperMenuScreen : ComposeScreen(RenderMode.ON_DEMAND, VesperOptions) {
 
+    /** Set by every deliberate way out (a button, the account pill, Right Shift), so the breaker only counts failures. */
+    internal var navigating = false
+
     val actions = object : MenuActions {
         override fun singleplayer() = go { ScreenSwaps.worlds(this@VesperMenuScreen) }
         override fun multiplayer() = go { ScreenSwaps.servers(this@VesperMenuScreen) }
         override fun settings() = go { ScreenSwaps.settings(this@VesperMenuScreen) }
-        override fun quit() = client.schedule { client.stop() }
-        override fun classic() = client.schedule { Vesper.openClassic(client) }
+        override fun quit() { navigating = true; client.schedule { client.stop() } }
+        override fun classic() { navigating = true; client.schedule { Vesper.openClassic(client) } }
         // Mods: Mod Menu's list when it is installed, otherwise VesperConfig's (every OneConfig / Mod Menu config)
         override val hasMods: Boolean = true
         override fun mods() = go { modsScreen(this@VesperMenuScreen) }
-        override fun join(card: NetworkCard) = client.schedule { QuickJoin.join(this@VesperMenuScreen, card) }
-        override fun createWorld() = client.schedule {
+        override fun join(card: NetworkCard) { navigating = true; client.schedule { QuickJoin.join(this@VesperMenuScreen, card) } }
+        override fun createWorld() { navigating = true; client.schedule {
             runCatching { CreateWorldScreen.openFresh(client) { client.setScreen(this@VesperMenuScreen) } }
                 .onFailure { Vesper.log.warn("Couldn't open world creation", it) }
-        }
-        override fun continueWorld(id: String) = client.schedule {
+        } }
+        override fun continueWorld(id: String) { navigating = true; client.schedule {
             runCatching { client.createWorldOpenFlows().openWorld(id) { client.setScreen(this@VesperMenuScreen) } }
                 .onFailure { Vesper.log.warn("Couldn't open world {}", id, it); client.setScreen(SelectWorldScreen(this@VesperMenuScreen)) }
-        }
+        } }
     }
 
     /** Navigation happens after the current Compose frame, never inside it. */
     private inline fun go(crossinline make: () -> Screen) {
+        navigating = true
         client.schedule {
             runCatching { make() }.onSuccess { client.setScreen(it) }
                 .onFailure { Vesper.log.warn("Couldn't open screen", it) }
@@ -116,7 +120,8 @@ class VesperMenuScreen : ComposeScreen(RenderMode.ON_DEMAND, VesperOptions) {
     override fun removed() {
         super.removed()
         SystemMedia.stop()
-        Vesper.menuRemoved()
+        Vesper.menuRemoved(navigating)
+        navigating = false
     }
 
     // The title screen never closes on Esc.

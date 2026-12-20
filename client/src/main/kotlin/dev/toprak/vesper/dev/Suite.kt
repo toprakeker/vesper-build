@@ -72,11 +72,28 @@ internal object Suite {
     /** Real input: [cmds] is computed when the step runs (bounds are known by then). */
     internal fun act(name: String, cmds: (Minecraft) -> List<String>) {
         val id = IntArray(1)
-        step("act-$name", 180_000, { File(dir, "done-%03d-$name".format(id[0])).exists() }) { mc ->
+        val lastShot = arrayOfNulls<String>(1)
+        step("act-$name", 180_000, { mc -> File(dir, "done-%03d-$name".format(id[0])).exists().also { done ->
+            // alignment pass: the controls' layout bounds of a screenshot that ends the act (nothing moved after it)
+            if (done) lastShot[0]?.let { shotRects(it); lastShot[0] = null } } }) { mc ->
             id[0] = ++seq
             val c = runCatching { cmds(mc) }.getOrElse { fail("act-$name", "commands threw ${it.javaClass.simpleName}: ${it.message}"); emptyList() }
+            val si = c.indexOfLast { it.startsWith("shot ") }
+            lastShot[0] = if (si >= 0 && c.drop(si + 1).none { l -> l.split(' ').first() in INPUT_OPS }) c[si].removePrefix("shot ").trim() else null
             File(dir, "act-%03d-$name".format(id[0])).writeText(c.joinToString("\n", postfix = "\n"))
         }
+    }
+    private val INPUT_OPS = setOf("move", "click", "rclick", "down", "up", "drag", "wheel", "key", "keydown", "keyup", "clear", "type")
+    /** Screen init time: bounds reported before it belong to an earlier screen and are left out of the rects dump. */
+    @Volatile internal var screenInitAt = 0L
+    private fun shotRects(shot: String) {
+        val t0 = screenInitAt
+        val lines = Harness.boundsIds().mapNotNull { id ->
+            val r = Harness.bounds(id) ?: return@mapNotNull null
+            if (Harness.boundsAt(id) < t0) return@mapNotNull null
+            "$shot ${id.replace(' ', '_')} ${r.left.toInt()} ${r.top.toInt()} ${r.width.toInt()} ${r.height.toInt()}"
+        }
+        if (lines.isNotEmpty()) File(dir, "rects.txt").appendText(lines.joinToString("\n", postfix = "\n"))
     }
     internal fun shot(name: String, settleMs: Long = 900) = act("shot-$name") { listOf("sleep ${settleMs / 1000.0}", "shot $name") }
 
@@ -105,6 +122,7 @@ internal object Suite {
     fun init() {
         val d = dir ?: return
         Vesper.log.info("[suite] active, dir={}, part={}", d, part)
+        net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register { _, _, _, _ -> screenInitAt = System.nanoTime() }
         plan()
         ClientTickEvents.END_CLIENT_TICK.register { mc -> tick(mc); turnTick(mc) }
     }

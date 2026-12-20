@@ -85,6 +85,7 @@ internal fun VcRoot(screen: VcScreen, st: VcState) {
         val shape = RoundedCornerShape(20.dp)
         Row(
             Modifier.size(w, h)
+                .then(if (VcHarness.enabled) Modifier.onGloballyPositioned { VcHarness.bounds("vc-panel", it.boundsInRoot()) } else Modifier)
                 .graphicsLayer { alpha = p; val s = 0.965f + 0.035f * p; scaleX = s; scaleY = s; translationY = (1f - p) * 12.dp.toPx() }
                 .cheapPanelShadow(shape)
                 .clip(shape)

@@ -34,6 +34,7 @@ interface PauseActions {
     fun quit()
     fun classic()
     fun modSettings()
+    fun accounts()
 }
 
 /**
@@ -49,6 +50,7 @@ class VesperPauseScreen : ComposeScreen(RenderMode.ON_DEMAND, VesperOptions) {
     internal var closing by mutableStateOf(false)
     /** The player (or our own button) closed it, so a quick close is not a failure. */
     private var userClosed = false
+    private var quitting = false
 
     val actions = object : PauseActions {
         override fun resume() = requestClose()
@@ -62,11 +64,16 @@ class VesperPauseScreen : ComposeScreen(RenderMode.ON_DEMAND, VesperOptions) {
         override val hasMods: Boolean = FabricLoader.getInstance().isModLoaded("modmenu")
         override fun mods() = go { dev.toprak.vesper.ui.modsScreen(this@VesperPauseScreen) }
         override fun modSettings() = go { dev.toprak.vesper.vconfig.VcScreen(parent = this@VesperPauseScreen) }
+        // through go(): a quick visit no longer counts toward the breaker (0.5.3 opened it directly)
+        override fun accounts() = go { dev.toprak.vesper.account.AccountsScreen(this@VesperPauseScreen) }
         override val canOpenToLan: Boolean
             get() = client.hasSingleplayerServer() && client.singleplayerServer?.isPublished == false
         override fun openToLan() = go { ShareToLanScreen(this@VesperPauseScreen) }
         override val quitLabel: String get() = CommonComponents.disconnectButtonLabel(client.isLocalServer).string
         override fun quit() {
+            // one way out per menu: a double click queued two disconnects (vanilla greys its button after the first)
+            if (quitting) return
+            quitting = true
             userClosed = true
             client.schedule {
                 // same as the vanilla button: a pending chat report gets its own prompt first

@@ -94,7 +94,7 @@ object OcHooks {
                 s is VcScreen -> if (!s.capturingKeys) s.closeNow()
                 s == null -> VcScreen.openNow()
                 // Vesper's own menus have no text field: the key works there too, and closing comes back to them
-                s is dev.toprak.vesper.ui.VesperMenuScreen -> VcScreen.openNow(parent = s)
+                s is dev.toprak.vesper.ui.VesperMenuScreen -> { s.navigating = true; VcScreen.openNow(parent = s) }
                 s is dev.toprak.vesper.ui.VesperPauseScreen -> { s.navigatingAway(); VcScreen.openNow(parent = s) }
                 else -> {} // another screen (chat, inventory, a text field, a mod's menu) has the keyboard
             }

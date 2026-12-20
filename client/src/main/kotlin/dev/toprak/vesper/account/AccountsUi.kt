@@ -187,6 +187,8 @@ class AccountsScreen(private val parent: Screen?) : ComposeScreen(RenderMode.ON_
     }
 
     override fun onClose() { client.setScreen(parent) }
+    /** Opened from the pause menu: the singleplayer world stays paused (PolyCompose's default is false). */
+    override fun isPauseScreen(): Boolean = true
     override fun blurAlpha(): Float = appear.coerceIn(0f, 1f)
     override fun densityScale(): Float = dev.toprak.vesper.ui.VesperDensity.of(client, 0.85f)
     override val drawsControllerFocusRing: Boolean get() = false

@@ -156,10 +156,20 @@ class VesperServersScreen(parent: Screen?) : VesperPage(parent, ScreenSwaps.Kind
     private val showNetwork get() = saved.none { it.data.ip.trim().equals(NetworkCards.NETWORK, true) }
 
     private var openedAt = System.currentTimeMillis()
+    /** The LAN result line flips once from "Scanning…" (a 60 ms tick window missed it on a slow tick). */
+    private var scanSettled = false
+    /** removed() cancels the pings in flight; coming back (a failed join, Cancel on the connect screen) asks again. */
+    private var pingsCancelled = false
 
     override fun init() {
         super.init()
-        openedAt = System.currentTimeMillis()
+        if (pingsCancelled) {
+            pingsCancelled = false
+            openedAt = System.currentTimeMillis(); scanSettled = false
+            // 0.5.3 left them on PINGING with their old start time, so the 10 s timeout below turned every server
+            // that hadn't answered yet into a red "No answer" right away
+            for (e in all()) if (e.origin != Origin.LAN && e.data.state() == ServerData.State.PINGING) e.data.setState(ServerData.State.INITIAL)
+        }
         if (lanDetector == null) lanDetector = runCatching { LanServerDetection.LanServerDetector(lanList).apply { isDaemon = true; start() } }
             .onFailure { Vesper.log.warn("LAN scan unavailable", it) }.getOrNull()
         pingAll(force = false)
@@ -170,13 +180,14 @@ class VesperServersScreen(parent: Screen?) : VesperPage(parent, ScreenSwaps.Kind
         super.removed()
         lanDetector?.interrupt(); lanDetector = null
         runCatching { pinger.removeAll() }
+        pingsCancelled = true
     }
 
     override fun tick() {
         super.tick()
         runCatching { pinger.tick() }
         // LAN worlds announce themselves every 1.5 s; the list keeps what it heard
-        if ((System.currentTimeMillis() - openedAt) in 6000..6060) rev++ // flip "Scanning…" to its result once
+        if (!scanSettled && System.currentTimeMillis() - openedAt >= 6000) { scanSettled = true; rev++ } // flip "Scanning…" to its result once
         lanList.takeDirtyServers()?.let { found: List<LanServer> ->
             lan = found.map { s -> lan.firstOrNull { it.data.ip == s.address } ?: Entry(ServerData(s.motd, s.address, ServerData.Type.LAN), Origin.LAN) }
             rev++

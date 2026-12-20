@@ -93,5 +93,11 @@ abstract class VesperPage(val parent: Screen?, val kind: ScreenSwaps.Kind) : Com
 
     override fun densityScale(): Float = dev.toprak.vesper.ui.VesperDensity.of(client)
 
+    /**
+     * Keeps a singleplayer world paused like the vanilla screens these pages replace (Options from the pause menu).
+     * PolyCompose's ComposeScreen answers false, so 0.5.3's settings hub let the world run on behind it.
+     */
+    override fun isPauseScreen(): Boolean = true
+
     override val drawsControllerFocusRing: Boolean get() = false
 }

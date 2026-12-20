@@ -448,7 +448,7 @@ private fun AccountPill(mc: Minecraft, compact: Boolean) {
             .onGloballyPositioned { Harness.cardBounds("account-pill", it.boundsInRoot(), 1f) }
             .background(C.glass, shape).border(1.dp, C.rim, shape)
             // click: the account switcher
-            .clip(shape).clickable { dev.toprak.vesper.account.AccountsScreen.open(mc.screen) }
+            .clip(shape).clickable { (mc.screen as? VesperMenuScreen)?.navigating = true; dev.toprak.vesper.account.AccountsScreen.open(mc.screen) }
             .padding(start = 4.dp, end = if (compact) S.md else S.lg),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -645,13 +645,18 @@ internal fun PrimaryButton(label: String, onClick: () -> Unit, compact: Boolean,
             .clickable(interactionSource = source, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // the play triangle sits 2 units right inside its 24-unit icon box (6 left, 4 right): measured at 1080p the
+        // icon + label group was 3 px right of the button's centre (Continue, Resume), so it is pulled back optically
+        Row(Modifier.offset(x = if (icon === Icons.playSolid) -opticalPlayShift(compact) else 0.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, C.onAccent, if (compact) 15.dp else 18.dp, filled = icon === Icons.playSolid)
             Spacer(Modifier.width(S.sm))
             BasicText(label, style = textStyle(if (compact) T.body else T.bodyLg, C.onAccent, FontWeight.SemiBold, family = T.display), maxLines = 1)
         }
     }
 }
+
+/** Half the play glyph's uneven side padding at the icon size used (2 of 24 units, both sides): ~1.5-2 dp. */
+internal fun opticalPlayShift(compact: Boolean): Dp = if (compact) 1.5.dp else 2.dp
 
 @Composable
 private fun GhostButton(label: String, compact: Boolean, onClick: () -> Unit) {

@@ -94,8 +94,13 @@ object Vesper : ClientModInitializer {
         mc.setScreen(VesperMenuScreen())
     }
 
-    /** Called by the menu when it is removed; detects a scene that fails on open. */
-    fun menuRemoved() {
+    /**
+     * Called by the menu when it is removed; detects a scene that fails on open. [byPlayer]: the player left it on
+     * purpose (0.5.3 counted a quick click on Continue / Worlds / Settings as a failure too, so three fast clicks
+     * after leaving worlds switched the session to the vanilla title screen).
+     */
+    fun menuRemoved(byPlayer: Boolean = false) {
+        if (byPlayer) { quickFailures = 0; return }
         if (System.nanoTime() - lastOpen < 1_500_000_000L) {
             if (++quickFailures >= 3) {
                 brokenThisSession = true

@@ -309,8 +309,9 @@ private fun PausePanel(
             if (actions.canOpenToLan) add(PauseEntry(Icons.wifi, "Open to LAN", actions::openToLan))
             // VesperConfig (every mod's settings) and the account switcher (part B, 0.5)
             // back to this menu when it closes (0.5.2 dropped the player into the running game)
-            add(PauseEntry(Icons.puzzle, "Mod settings", actions::modSettings))
-            add(PauseEntry(Icons.users, "Accounts") { dev.toprak.vesper.account.AccountsScreen.open(net.minecraft.client.Minecraft.getInstance().screen) })
+            // its own glyph: next to Mod Menu's "Mods" both tiles had the same puzzle piece
+            add(PauseEntry(dev.toprak.vesper.ui.kit.PI.sliders, "Mod settings", actions::modSettings))
+            add(PauseEntry(Icons.users, "Accounts", actions::accounts))
         }
         val gap = if (compact) 6.dp else S.sm
         Column(verticalArrangement = Arrangement.spacedBy(gap)) {
