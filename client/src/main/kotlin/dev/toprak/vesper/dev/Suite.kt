@@ -133,6 +133,7 @@ internal object Suite {
             val next = steps.removeFirstOrNull() ?: return
             cur = next; curAt = System.currentTimeMillis()
             runCatching { mc.toastManager.clear() }
+            if (part != "menuguard") dev.toprak.vesper.MenuGuard.input() // a harness step stands for the player
             runCatching { next.run(mc) }.onFailure { fail(next.name, "threw ${it.javaClass.simpleName}: ${it.message}"); Vesper.log.error("[suite] step {}", next.name, it) }
             return
         }
@@ -151,6 +152,7 @@ internal object Suite {
     // ------------------------------------------------------------------------------------------------ plan
     private fun plan() {
         if (part == "qa") { QaTour.plan(this); return }
+        if (part == "menuguard") { MenuGuardTest.plan(this); return }
         step("boot", 600_000, { it.overlay == null && it.screen != null }) {}
         waitMs(6000)
         step("boot-check") { mc ->

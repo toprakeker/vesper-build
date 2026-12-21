@@ -82,6 +82,9 @@ class VesperMenuScreen : ComposeScreen(RenderMode.ON_DEMAND, VesperOptions) {
         override fun settings() = go { ScreenSwaps.settings(this@VesperMenuScreen) }
         override fun quit() { navigating = true; client.schedule { client.stop() } }
         override fun classic() { navigating = true; client.schedule { Vesper.openClassic(client) } }
+        // the screen another mod showed as its main menu, which Vesper replaced ("Always use Vesper main menu")
+        override val hasOther: Boolean = dev.toprak.vesper.MenuGuard.other != null
+        override fun other() { navigating = true; client.schedule { dev.toprak.vesper.MenuGuard.openOther(client) } }
         // Mods: Mod Menu's list when it is installed, otherwise VesperConfig's (every OneConfig / Mod Menu config)
         override val hasMods: Boolean = true
         override fun mods() = go { modsScreen(this@VesperMenuScreen) }

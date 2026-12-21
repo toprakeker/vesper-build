@@ -314,6 +314,7 @@ class VesperSettingsScreen(parent: Screen?) : VesperPage(parent, ScreenSwaps.Kin
         fun f(title: String, body: String, p: KMutableProperty0<Boolean>) = Item.Flag(title, body, { p.get() }, { p.set(it); runCatching { VesperConfig.save() } })
         return listOf(
             f("Vesper main menu", "Off = the game's title screen.", VesperConfig::mainMenu),
+            f("Always use Vesper main menu", "Wins over another mod's main menu; that one stays under Other menu.", VesperConfig::alwaysVesperMenu),
             f("Vesper pause menu", "Off = the game's Game Menu.", VesperConfig::pauseMenu),
             f("Vesper worlds screen", "Off = the game's Select World.", VesperConfig::worldsScreen),
             f("Vesper create world", "Off = the game's Create New World.", VesperConfig::createWorldScreen),

@@ -88,6 +88,7 @@ object VcHarness {
         if (s == null) {
             val next = steps.removeFirstOrNull() ?: return
             cur = next; curAt = System.currentTimeMillis()
+            dev.toprak.vesper.MenuGuard.input()
             runCatching { next.run(mc) }.onFailure { fail(next.name, "threw ${it.javaClass.simpleName}: ${it.message}"); Vesper.log.error("[vctest] step {}", next.name, it) }
             return
         }

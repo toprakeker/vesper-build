@@ -97,6 +97,8 @@ interface MenuActions {
     fun settings()
     fun quit()
     fun classic()
+    val hasOther: Boolean get() = false
+    fun other() {}
     val hasMods: Boolean
     fun mods()
     fun join(card: NetworkCard)
@@ -373,6 +375,10 @@ private fun TopBand(actions: MenuActions, mc: Minecraft, compact: Boolean, band:
             NavItem("Settings", false, compact) { actions.settings() }
         }
         Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
+            if (actions.hasOther) {
+                IconButton(Icons.undo, "Other menu", compact) { actions.other() }
+                Spacer(Modifier.width(S.xs))
+            }
             IconButton(Icons.appWindow, "Classic menu", compact) { actions.classic() }
             Spacer(Modifier.width(S.xs))
             IconButton(Icons.power, "Quit game", compact) { actions.quit() }

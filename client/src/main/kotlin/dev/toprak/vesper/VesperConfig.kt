@@ -18,6 +18,13 @@ object VesperConfig : Config("vesper.json", "Vesper", Category.OTHER) {
     var mainMenu: Boolean = true
 
     @Switch(
+        title = "Always use Vesper main menu",
+        description = "If another mod shows its own screen in place of the title screen (at start-up or when you " +
+            "leave a world), Vesper's menu still opens. That screen stays one click away (Other menu).",
+    )
+    var alwaysVesperMenu: Boolean = true
+
+    @Switch(
         title = "Vesper pause menu",
         description = "Replace the Game Menu (Esc in a world) with the Vesper pause menu. Off = vanilla Game Menu.",
     )

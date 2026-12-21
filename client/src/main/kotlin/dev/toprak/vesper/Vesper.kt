@@ -47,6 +47,7 @@ object Vesper : ClientModInitializer {
         VesperConfig // registers the OneConfig page
         QuickJoin.init()
         ScreenSwaps.init()
+        MenuGuard.init()
         FirstRun.init()
         ScreenEvents.AFTER_INIT.register { mc, screen, _, _ ->
             if (screen is TitleScreen && shouldReplace(screen)) {
@@ -99,6 +100,9 @@ object Vesper : ClientModInitializer {
      * purpose (0.5.3 counted a quick click on Continue / Worlds / Settings as a failure too, so three fast clicks
      * after leaving worlds switched the session to the vanilla title screen).
      */
+    /** Another mod's screen pushed the menu away (not a crash): that close does not count for the breaker. */
+    fun foreignReplacedMenu() { quickFailures = 0 }
+
     fun menuRemoved(byPlayer: Boolean = false) {
         if (byPlayer) { quickFailures = 0; return }
         if (System.nanoTime() - lastOpen < 1_500_000_000L) {

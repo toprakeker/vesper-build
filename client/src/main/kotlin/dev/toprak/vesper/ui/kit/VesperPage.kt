@@ -41,7 +41,7 @@ abstract class VesperPage(val parent: Screen?, val kind: ScreenSwaps.Kind) : Com
     private fun pageScreen(page: PageId): Screen {
         val root = parent
         return when (page) {
-            PageId.PLAY -> root?.takeIf { it is VesperMenuScreen || it is TitleScreen } ?: VesperMenuScreen()
+            PageId.PLAY -> dev.toprak.vesper.MenuGuard.menuFor(root?.takeIf { it is VesperMenuScreen || it is TitleScreen }) ?: VesperMenuScreen()
             PageId.WORLDS -> ScreenSwaps.worlds(root)
             PageId.SERVERS -> ScreenSwaps.servers(root)
             PageId.SETTINGS -> ScreenSwaps.settings(root)
@@ -63,7 +63,7 @@ abstract class VesperPage(val parent: Screen?, val kind: ScreenSwaps.Kind) : Com
         client.schedule { runCatching(action).onFailure { Vesper.log.warn("Vesper page action failed", it) } }
     }
 
-    open fun back() = go { parent }
+    open fun back() = go { dev.toprak.vesper.MenuGuard.menuFor(parent) }
 
     override fun onClose() {
         if (dismissOverlay?.invoke() == true) return
